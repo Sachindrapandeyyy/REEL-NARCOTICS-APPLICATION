@@ -345,13 +345,9 @@ class MainActivity : ComponentActivity() {
                                     0 -> HomeScreen(
                                         nuclearSession = nuclearSession,
                                         lockState = lockState,
-                                        config = config,
                                         isServiceConnected = isServiceConnected,
                                         isDeviceAdminActive = isDeviceAdminActive,
                                         todayTotalBlocks = todayTotal,
-                                        todayShortsBlocks = todayShorts,
-                                        todayReelsBlocks = todayReels,
-                                        todayAdultBlocks = todayAdult,
                                         todayImpulsesDefeated = todayImpulsesDefeated,
                                         todayDoomscrollsBroken = todayDoomscrolls,
                                         todayTamperAttempts = todayTamper,
@@ -443,8 +439,6 @@ class MainActivity : ComponentActivity() {
                                         onOpenPhysicalAnchorDialog = {
                                             showPhysicalAnchorSetupDialog = true
                                         },
-                                        todayTotalBlocks = todayTotal,
-                                        focusStreakDays = streakDays,
                                         onShowUpdateDialog = {
                                             userTriggeredUpdateCheck = true
                                             updateManager.checkForUpdates()

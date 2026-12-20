@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.zenith.focus.core.designsystem.EarthTheme
 import com.zenith.focus.domain.model.ProtectionConfig
 
@@ -72,28 +74,29 @@ fun PhysicalAnchorSetupDialog(
     LaunchedEffect(scannedNfcTagHash) {
         if (!scannedNfcTagHash.isNullOrBlank()) {
             onSaveNfcHash(scannedNfcTagHash)
-            Toast.makeText(context, "✓ NFC Card registered successfully as focus key!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "NFC key linked", Toast.LENGTH_SHORT).show()
             onClearScannedNfcTag()
         }
     }
 
     var selectedTab by remember { mutableIntStateOf(if (isNfcSupported) 0 else 1) } // 0 = NFC, 1 = QR
 
-    // QR state
-    var generatedPayload by remember { mutableStateOf(PhysicalAnchorManager.generateZenithAnchorPayload()) }
-    var qrBitmap by remember(generatedPayload) {
-        mutableStateOf(QrCodeGenerator.generateQrBitmap(generatedPayload, 320))
-    }
+    var generatedPayload by remember { mutableStateOf<String?>(null) }
     var manualQrInput by remember { mutableStateOf("") }
 
     val hasRegisteredNfc = config.nfcAnchorHash.isNotBlank()
     val hasRegisteredQr = config.qrAnchorHash.isNotBlank()
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = earth.surfaceSoft,
             modifier = Modifier
+                .padding(24.dp)
+                .widthIn(max = 420.dp)
                 .fillMaxWidth()
                 .border(1.dp, earth.border, RoundedCornerShape(24.dp))
         ) {
@@ -103,24 +106,15 @@ fun PhysicalAnchorSetupDialog(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Header
                 Text(
-                    text = "🧱 PHYSICAL ANCHOR LOCK",
-                    color = earth.forestGreen,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.2.sp
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "DIY Hardware Key",
+                    text = "Physical focus key",
                     color = earth.forestDark,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Turn any physical object into a focus lock key. Requires tapping your card or scanning your QR key to unlock early.",
+                    text = "Link a key to unlock a focus session early.",
                     color = earth.textMuted,
                     fontSize = 12.5.sp,
                     textAlign = TextAlign.Center,
@@ -129,16 +123,16 @@ fun PhysicalAnchorSetupDialog(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Mode Tabs
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(earth.surfaceVariant)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    if (isNfcSupported) {
+                if (isNfcSupported) {
+                    // Mode Tabs
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(earth.surfaceVariant)
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -157,43 +151,43 @@ fun PhysicalAnchorSetupDialog(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "NFC Card",
+                                    text = "NFC key",
                                     color = if (selectedTab == 0) earth.forestDark else earth.textMuted,
                                     fontSize = 13.sp,
                                     fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
                         }
-                    }
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selectedTab == 1) Color.White else Color.Transparent)
-                            .clickable { selectedTab = 1 }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.QrCode,
-                                contentDescription = "QR",
-                                tint = if (selectedTab == 1) earth.forestDark else earth.textMuted,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "QR Anchor",
-                                color = if (selectedTab == 1) earth.forestDark else earth.textMuted,
-                                fontSize = 13.sp,
-                                fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium
-                            )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selectedTab == 1) Color.White else Color.Transparent)
+                                .clickable { selectedTab = 1 }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.QrCode,
+                                    contentDescription = "QR",
+                                    tint = if (selectedTab == 1) earth.forestDark else earth.textMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "QR key",
+                                    color = if (selectedTab == 1) earth.forestDark else earth.textMuted,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
+                }
 
                 if (selectedTab == 0 && isNfcSupported) {
                     // NFC SECTION
@@ -214,7 +208,7 @@ fun PhysicalAnchorSetupDialog(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = if (hasRegisteredNfc) "✓ NFC Card Linked" else "Ready to Link Card",
+                        text = if (hasRegisteredNfc) "NFC key linked" else "Ready to link a key",
                         color = earth.forestDark,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
@@ -223,7 +217,7 @@ fun PhysicalAnchorSetupDialog(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Hold any transit card, college badge, or bank card against the back of this phone while on this screen.",
+                        text = "Hold an NFC tag or transit pass against the back of your phone.",
                         color = earth.textMuted,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
@@ -231,77 +225,82 @@ fun PhysicalAnchorSetupDialog(
                     )
 
                     if (hasRegisteredNfc) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "SHA-256: ${config.nfcAnchorHash.take(12)}... (Raw ID never stored)",
-                            color = earth.textMuted,
-                            fontSize = 11.sp
-                        )
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = { onSaveNfcHash("") },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.height(34.dp)
                         ) {
-                            Text(text = "Unlink NFC Card", fontSize = 11.sp, color = earth.camelOchre)
+                            Text(text = "Unlink NFC key", fontSize = 11.sp, color = earth.camelOchre)
                         }
                     }
                 } else {
-                    // QR SECTION
-                    if (qrBitmap != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(160.dp)
-                                .background(Color.White, RoundedCornerShape(12.dp))
-                                .border(1.dp, earth.border, RoundedCornerShape(12.dp))
-                                .padding(8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                bitmap = qrBitmap!!.asImageBitmap(),
-                                contentDescription = "Zenith Anchor QR Code",
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Button(
-                            onClick = {
-                                val hash = PhysicalAnchorManager.hashString(generatedPayload)
-                                onSaveQrHash(hash)
-                                clipboardManager.setText(AnnotatedString(generatedPayload))
-                                Toast.makeText(context, "QR Anchor registered & payload copied!", Toast.LENGTH_SHORT).show()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = earth.forestGreen),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.height(38.dp)
-                        ) {
-                            Text(text = "Register This QR", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
+                    val payload = generatedPayload
+                    if (payload == null) {
                         OutlinedButton(
-                            onClick = {
-                                generatedPayload = PhysicalAnchorManager.generateZenithAnchorPayload()
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.height(38.dp)
+                            onClick = { generatedPayload = PhysicalAnchorManager.generateZenithAnchorPayload() },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Regenerate", modifier = Modifier.size(16.dp))
+                            Text("Create QR key")
                         }
-                    }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    } else {
+                        val qrBitmap = remember(payload) { QrCodeGenerator.generateQrBitmap(payload, 320) }
+                        if (qrBitmap != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(160.dp)
+                                    .background(Color.White, RoundedCornerShape(12.dp))
+                                    .border(1.dp, earth.border, RoundedCornerShape(12.dp))
+                                    .padding(8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    bitmap = qrBitmap.asImageBitmap(),
+                                    contentDescription = "Focus key QR code",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Button(
+                                onClick = {
+                                    val hash = PhysicalAnchorManager.hashString(payload)
+                                    onSaveQrHash(hash)
+                                    clipboardManager.setText(AnnotatedString(payload))
+                                    Toast.makeText(context, "QR key linked and copied", Toast.LENGTH_SHORT).show()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = earth.forestGreen),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(38.dp)
+                            ) {
+                                Text(text = "Link and copy", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            OutlinedButton(
+                                onClick = {
+                                    generatedPayload = PhysicalAnchorManager.generateZenithAnchorPayload()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(38.dp)
+                            ) {
+                                Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Regenerate", modifier = Modifier.size(16.dp))
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
 
                     Text(
-                        text = "Or enter existing QR text / code payload:",
+                        text = "Or enter the text of an existing QR key",
                         color = earth.textMuted,
                         fontSize = 11.5.sp
                     )
@@ -311,7 +310,7 @@ fun PhysicalAnchorSetupDialog(
                     OutlinedTextField(
                         value = manualQrInput,
                         onValueChange = { manualQrInput = it },
-                        placeholder = { Text("e.g. tape a QR on your fridge", fontSize = 12.sp) },
+                        placeholder = { Text("QR key text", fontSize = 12.sp) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp)
@@ -323,20 +322,20 @@ fun PhysicalAnchorSetupDialog(
                             onClick = {
                                 val hash = PhysicalAnchorManager.hashString(manualQrInput)
                                 onSaveQrHash(hash)
-                                Toast.makeText(context, "Custom QR payload registered!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "QR key linked", Toast.LENGTH_SHORT).show()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = earth.camelOchre),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth().height(38.dp)
                         ) {
-                            Text(text = "Link Custom QR Payload", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(text = "Link existing key", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
 
                     if (hasRegisteredQr) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "✓ QR Anchor Key is active",
+                            text = "QR key linked",
                             color = earth.forestGreen,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold

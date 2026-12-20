@@ -152,7 +152,7 @@ fun UnlockFrictionDialog(
                 onUnlockConfirmed()
                 onDismiss()
             } else {
-                Toast.makeText(context, "✗ Wrong NFC Card. Tap the registered card.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Tap your linked NFC key.", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -240,7 +240,7 @@ fun UnlockFrictionDialog(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Tap Card or Scan QR Key",
+                        text = "Use your focus key",
                         color = earth.forestDark,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Black,
@@ -248,7 +248,11 @@ fun UnlockFrictionDialog(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "You locked this session with a physical focus key. Tap your registered NFC card against your phone or enter the QR key.",
+                        text = when {
+                            config.nfcAnchorHash.isBlank() -> "Enter your linked QR key."
+                            config.qrAnchorHash.isBlank() -> "Tap your linked NFC key against your phone."
+                            else -> "Tap your linked NFC key or enter your QR key."
+                        },
                         color = earth.textMuted,
                         fontSize = 12.5.sp,
                         textAlign = TextAlign.Center,
@@ -274,7 +278,7 @@ fun UnlockFrictionDialog(
                                 }
                             },
                             isError = qrError != null,
-                            placeholder = { Text("Enter QR payload token...", fontSize = 12.sp) },
+                            placeholder = { Text("QR key text", fontSize = 12.sp) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp),
@@ -311,7 +315,7 @@ fun UnlockFrictionDialog(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = earth.camelOchre)
                     ) {
-                        Text(text = "Lost Card / QR? (15m Cooldown)", fontSize = 12.sp, color = earth.camelOchre)
+                        Text(text = "Lost your key? (15m cooldown)", fontSize = 12.sp, color = earth.camelOchre)
                     }
                 } else {
                     // STANDARD FOCUS LOCK FRICTION CHALLENGE

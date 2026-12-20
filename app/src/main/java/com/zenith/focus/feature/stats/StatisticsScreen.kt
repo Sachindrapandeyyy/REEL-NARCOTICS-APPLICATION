@@ -268,9 +268,9 @@ fun StatisticsScreen(
 
                         Text(
                             text = if (todayTotalBlocks > 0) {
-                                "Deflected $todayTotalBlocks addictive kicks today. Dopamine baseline steady."
+                                "Blocked today: $todayTotalBlocks"
                             } else {
-                                "Zero distractions opened today. Perfect mindful focus."
+                                "No blocks recorded today."
                             },
                             color = earth.textMuted,
                             fontSize = 13.sp,
@@ -567,13 +567,13 @@ fun StatisticsScreen(
                             Text(text = "🛡️", fontSize = 24.sp)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Zero deflections recorded yet today",
+                                text = "No recent blocks",
                                 color = earth.textPrimary,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Addictive feeds and adult sites will appear here when deflected.",
+                                text = "Blocked apps, feeds and websites will appear here.",
                                 color = earth.textMuted,
                                 fontSize = 11.5.sp,
                                 textAlign = TextAlign.Center
@@ -693,7 +693,6 @@ fun StatisticsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(100.dp))
         }
     }
 

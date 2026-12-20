@@ -150,22 +150,13 @@ fun AppLockScreen(
                         )
                     }
                     Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = "APPLICATION SHIELD",
-                            color = OrbitalMint,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp
-                        )
-                        Text(
-                            text = "App Lock",
-                            color = earth.textPrimary,
-                            fontSize = 22.sp,
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Normal
-                        )
-                    }
+                    Text(
+                        text = "App Lock",
+                        color = earth.textPrimary,
+                        fontSize = 22.sp,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Normal
+                    )
                 }
 
                 // Master Shield Toggle
@@ -219,78 +210,43 @@ fun AppLockScreen(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            // ====================================================================
-            // 2. 3-METRIC SUMMARY CARDS
-            // ====================================================================
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                MetricSummaryCard(
-                    title = "Total Locked",
-                    count = appLockConfig.totalCount,
-                    accentColor = OrbitalMint,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricSummaryCard(
-                    title = "Permanent",
-                    count = appLockConfig.permanentCount,
-                    accentColor = OrbitalAmber,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricSummaryCard(
-                    title = "Nuclear",
-                    count = appLockConfig.nuclearCount,
-                    accentColor = OrbitalViolet,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // ====================================================================
-            // 3. FILTER TABS (FROSTED CHIPS)
-            // ====================================================================
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    "All (${appLockConfig.totalCount})",
-                    "Permanent (${appLockConfig.permanentCount})",
-                    "Nuclear (${appLockConfig.nuclearCount})"
-                ).forEachIndexed { index, label ->
-                    val isSelected = selectedTab == index
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.50f))
-                            .border(
-                                1.dp,
-                                if (isSelected) earth.textPrimary else earth.border,
-                                RoundedCornerShape(14.dp)
+            // Filter tabs also show totals for each lock mode.
+            if (lockedList.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "All (${appLockConfig.totalCount})",
+                        "Permanent (${appLockConfig.permanentCount})",
+                        "Nuclear (${appLockConfig.nuclearCount})"
+                    ).forEachIndexed { index, label ->
+                        val isSelected = selectedTab == index
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.50f))
+                                .border(
+                                    1.dp,
+                                    if (isSelected) earth.textPrimary else earth.border,
+                                    RoundedCornerShape(14.dp)
+                                )
+                                .clickable { selectedTab = index }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                color = earth.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
-                            .clickable { selectedTab = index }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            color = earth.textPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
+                        }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // ====================================================================
-            // 4. SEARCH BAR
-            // ====================================================================
-            if (lockedList.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -431,9 +387,6 @@ fun AppLockScreen(
                         )
                     }
 
-                    item {
-                        Spacer(modifier = Modifier.height(80.dp))
-                    }
                 }
             }
 
@@ -511,42 +464,6 @@ fun AppLockScreen(
                         Text("Keep Locked", color = earth.textPrimary, fontSize = 12.5.sp)
                     }
                 }
-            )
-        }
-    }
-}
-
-@Composable
-private fun MetricSummaryCard(
-    title: String,
-    count: Int,
-    accentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val earth = EarthTheme.colors
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
-        modifier = modifier.border(1.dp, earth.border, RoundedCornerShape(18.dp))
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = count.toString(),
-                color = accentColor,
-                fontSize = 22.sp,
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = title,
-                color = earth.textMuted,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
             )
         }
     }

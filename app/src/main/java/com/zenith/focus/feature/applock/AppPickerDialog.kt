@@ -58,7 +58,6 @@ import com.zenith.focus.core.designsystem.*
 import com.zenith.focus.domain.model.AppLockMode
 import com.zenith.focus.domain.model.InstalledAppInfo
 import com.zenith.focus.domain.repository.AppLockRepository
-import java.util.Locale
 
 @Composable
 fun AppPickerDialog(
@@ -83,24 +82,18 @@ fun AppPickerDialog(
         isLoading = false
     }
 
-    val filteredApps = remember(installedApps, searchQuery, filterTab) {
+    val filteredApps = remember(installedApps, searchQuery, filterTab, selectedPackages) {
         installedApps.filter { app ->
-            val matchesSearch = if (searchQuery.isBlank()) {
-                true
-            } else {
-                app.appName.contains(searchQuery, ignoreCase = true) ||
-                app.packageName.contains(searchQuery, ignoreCase = true)
-            }
-
             val matchesFilter = when (filterTab) {
                 1 -> !app.isSystemApp
                 2 -> app.isSystemApp
                 else -> true
             }
-
-            matchesSearch && matchesFilter
+            matchesFilter && app.matchesPickerQuery(searchQuery, app.packageName in selectedPackages)
         }
     }
+    val visiblePackages = remember(filteredApps) { filteredApps.map { it.packageName }.toSet() }
+    val allVisibleSelected = visiblePackages.isNotEmpty() && selectedPackages.containsAll(visiblePackages)
 
     // Warm Ivory Linen & Peach Mist Gradient Canvas
     val canvasBrush = remember {
@@ -153,22 +146,13 @@ fun AppPickerDialog(
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "APP LOCK SHIELD",
-                                color = OrbitalMint,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.2.sp
-                            )
-                            Text(
-                                text = "Select Apps to Lock",
-                                color = earth.textPrimary,
-                                fontSize = 20.sp,
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                        Text(
+                            text = "Select apps",
+                            color = earth.textPrimary,
+                            fontSize = 20.sp,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
 
                     if (selectedPackages.isNotEmpty()) {
@@ -190,16 +174,7 @@ fun AppPickerDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Mode Selector Segmented Cards
-                Text(
-                    text = "TARGET LOCK MODE FOR SELECTED APPS:",
-                    color = earth.textMuted,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-
+                // Lock mode
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -277,7 +252,7 @@ fun AppPickerDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search installed apps...", fontSize = 12.5.sp, color = earth.textMuted) },
+                    placeholder = { Text("Search all installed apps", fontSize = 12.5.sp, color = earth.textMuted) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
@@ -320,7 +295,7 @@ fun AppPickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("All", "User", "System").forEachIndexed { index, label ->
+                        listOf("Browse", "User", "System").forEachIndexed { index, label ->
                             val isSelected = filterTab == index
                             Box(
                                 modifier = Modifier
@@ -342,16 +317,16 @@ fun AppPickerDialog(
 
                     // Select All / Deselect All Action
                     Text(
-                        text = if (selectedPackages.size == filteredApps.size && filteredApps.isNotEmpty()) "Deselect All" else "Select All (${filteredApps.size})",
+                        text = if (allVisibleSelected) "Deselect All" else "Select All (${filteredApps.size})",
                         color = OrbitalCoral,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clickable {
-                                selectedPackages = if (selectedPackages.size == filteredApps.size) {
-                                    emptySet()
+                                selectedPackages = if (allVisibleSelected) {
+                                    selectedPackages - visiblePackages
                                 } else {
-                                    filteredApps.map { it.packageName }.toSet()
+                                    selectedPackages + visiblePackages
                                 }
                             }
                             .padding(vertical = 4.dp, horizontal = 4.dp)

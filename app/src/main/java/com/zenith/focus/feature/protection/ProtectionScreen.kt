@@ -102,29 +102,12 @@ fun ProtectionScreen(
                 .padding(horizontal = 22.dp, vertical = 20.dp)
         ) {
             // ====================================================================
-            // 1. EDITORIAL HEADER: Shields & Interventions
-            // ====================================================================
-            Text(
-                text = "SHIELDS & INTERVENTIONS",
-                color = OrbitalCoral,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp
-            )
-            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Feed & Web Shields",
                 color = earth.textPrimary,
                 fontSize = 28.sp,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Normal
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Surgical interception & hardware-level dismissal when addictive feeds or explicit loops are opened.",
-                color = earth.textMuted,
-                fontSize = 13.sp,
-                lineHeight = 18.sp
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -258,7 +241,7 @@ fun ProtectionScreen(
             // ====================================================================
             // 4. GROUP 1: SHORT-FORM ADDICTIVE FEEDS (UNIFIED FROSTED CONTAINER)
             // ====================================================================
-            GroupHeader(title = "SHORT-FORM FEEDS", subtitle = "Sub-16ms surgical dismissal")
+            GroupHeader("SHORT-FORM FEEDS")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
@@ -274,7 +257,7 @@ fun ProtectionScreen(
                         icon = Icons.Outlined.PlayCircleOutline,
                         iconTint = OrbitalCoral,
                         title = "YouTube Shorts",
-                        subtitle = "Surgically closes Shorts player while keeping long videos open",
+                        subtitle = "Block Shorts and keep long videos available",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.YOUTUBE_SHORTS) else config.blockYouTubeShorts,
                         enabled = !isNuclearActive,
                         onCheckedChange = { onToggleCategory(ContentCategory.YOUTUBE_SHORTS, it) }
@@ -287,7 +270,7 @@ fun ProtectionScreen(
                         icon = Icons.Outlined.MovieFilter,
                         iconTint = OrbitalViolet,
                         title = "Instagram Reels",
-                        subtitle = "Surgically closes reel player; DMs, feeds & profiles remain open",
+                        subtitle = "Block Reels and keep chats, feeds and profiles available",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.INSTAGRAM_REELS) else config.blockInstagramReels,
                         enabled = !isNuclearActive,
                         onCheckedChange = { onToggleCategory(ContentCategory.INSTAGRAM_REELS, it) }
@@ -313,7 +296,7 @@ fun ProtectionScreen(
                         icon = Icons.Outlined.Videocam,
                         iconTint = OrbitalAmber,
                         title = "Snapchat Spotlight",
-                        subtitle = "Blocks Spotlight vertical feed; personal snaps & chats remain open",
+                        subtitle = "Block Spotlight and keep snaps and chats available",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.SNAPCHAT_SPOTLIGHT) else config.blockSnapchatSpotlight,
                         enabled = !isNuclearActive,
                         onCheckedChange = { onToggleCategory(ContentCategory.SNAPCHAT_SPOTLIGHT, it) }
@@ -350,9 +333,9 @@ fun ProtectionScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ====================================================================
-            // 5. GROUP 2: EXPLICIT CONTENT BARRIER (UNIFIED FROSTED CONTAINER)
+            // 5. GROUP 2: WEB CONTENT (UNIFIED FROSTED CONTAINER)
             // ====================================================================
-            GroupHeader(title = "EXPLICIT CONTENT BARRIER", subtitle = "Zero-tolerance boundary protection")
+            GroupHeader("WEB CONTENT")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
@@ -392,9 +375,9 @@ fun ProtectionScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ====================================================================
-            // 6. GROUP 3: HARDWARE ENFORCEMENT DEPTH (UNIFIED FROSTED CONTAINER)
+            // 6. GROUP 3: ADVANCED PROTECTION (UNIFIED FROSTED CONTAINER)
             // ====================================================================
-            GroupHeader(title = "HARDWARE ENFORCEMENT DEPTH", subtitle = "Low-level anti-tamper heuristics")
+            GroupHeader("ADVANCED PROTECTION")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
@@ -431,36 +414,19 @@ fun ProtectionScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(100.dp))
         }
     }
 }
 
 @Composable
-private fun GroupHeader(title: String, subtitle: String) {
-    val earth = EarthTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = title,
-            color = earth.textPrimary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
-        )
-        if (subtitle.isNotBlank()) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                color = earth.textMuted,
-                fontSize = 11.5.sp,
-                lineHeight = 15.sp
-            )
-        }
-    }
+private fun GroupHeader(title: String) {
+    Text(
+        text = title,
+        color = EarthTheme.colors.textPrimary,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp
+    )
 }
 
 @Composable
