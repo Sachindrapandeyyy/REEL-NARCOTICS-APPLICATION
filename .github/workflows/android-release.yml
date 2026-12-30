@@ -10,6 +10,14 @@ on:
         description: 'Existing version tag to build (e.g., v3.1.0)'
         required: true
         type: string
+      runner:
+        description: 'Hosted runner for this release'
+        required: true
+        type: choice
+        default: ubuntu-24.04
+        options:
+          - ubuntu-24.04
+          - windows-2025
 
 permissions:
   contents: write
@@ -17,7 +25,10 @@ permissions:
 jobs:
   build-and-publish:
     name: Build, Sign, and Publish Release
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner == 'windows-2025' && 'windows-2025' || 'ubuntu-24.04' }}
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Checkout Source Code
@@ -41,7 +52,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
 
       - name: Make Gradlew Executable
-        run: chmod +x gradlew
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            echo "GRADLE_WRAPPER=./gradlew.bat" >> "$GITHUB_ENV"
+          else
+            chmod +x gradlew
+            echo "GRADLE_WRAPPER=./gradlew" >> "$GITHUB_ENV"
+          fi
 
       - name: Check release tag
         env:
@@ -63,7 +80,7 @@ jobs:
           fi
 
       - name: Run Unit Tests
-        run: ./gradlew testGithubDirectReleaseUnitTest testPlayStoreDebugUnitTest --no-daemon
+        run: $GRADLE_WRAPPER testGithubDirectReleaseUnitTest testPlayStoreDebugUnitTest --no-daemon
 
       - name: Restore production signing key
         env:
@@ -75,7 +92,7 @@ jobs:
           test -s "$RUNNER_TEMP/zenith-release.keystore"
 
       - name: Assemble Signed Release APK
-        run: ./gradlew assembleGithubDirectRelease --no-daemon
+        run: $GRADLE_WRAPPER assembleGithubDirectRelease --no-daemon
         env:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/zenith-release.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -83,18 +100,24 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
       - name: Verify production signature and package before any publication
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          apk=app/build/outputs/apk/githubDirect/release/app-githubDirect-release.apk
-          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
-          grep -iFx 'Signer #1 certificate SHA-256 digest: 9dc4f5de70debcc1e0e897dd521361553688af427da7953bf0566834a3fcdd12' "$RUNNER_TEMP/cert.txt"
-          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          code=$(awk '$1 == "versionCode" {print $2}' app/build.gradle)
-          grep -F "package: name='com.zenith.focus' versionCode='$code'" "$RUNNER_TEMP/badging.txt"
-          grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/badging.txt"
-          if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then exit 1; fi
+          $tools = Get-ChildItem (Join-Path $env:ANDROID_HOME 'build-tools') -Directory |
+            Where-Object Name -Match '^\d+\.\d+\.\d+$' |
+            Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 -ExpandProperty FullName
+          $apk = "app/build/outputs/apk/githubDirect/release/app-githubDirect-release.apk"
+          $fingerprint = "9dc4f5de70debcc1e0e897dd521361553688af427da7953bf0566834a3fcdd12"
+          $signer = if ($IsWindows) { "apksigner.bat" } else { "apksigner" }
+          $cert = & (Join-Path $tools $signer) verify --print-certs $apk
+          if ($LASTEXITCODE -ne 0 -or $cert -notcontains "Signer #1 certificate SHA-256 digest: $fingerprint") {
+            throw "Invalid production signature"
+          }
+          $info = & (Join-Path $tools 'aapt') dump badging $apk
+          $version = [regex]::Match((Get-Content -Raw app/build.gradle), 'versionCode\s+(\d+)').Groups[1].Value
+          if ($LASTEXITCODE -ne 0 -or !$info[0].StartsWith("package: name='com.zenith.focus' versionCode='$version'") -or
+              ($info -match 'application-debuggable') -or -not ($info -match 'android.permission.REQUEST_INSTALL_PACKAGES')) {
+            throw "Unexpected APK version, package or flavor"
+          }
 
       - name: Install CI Dependencies
         run: |
