@@ -1,13 +1,11 @@
 package com.zenith.focus
 
 import android.app.PendingIntent
-import android.content.Context
 import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Bundle
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -15,10 +13,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,13 +41,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import com.zenith.focus.receiver.ZenithDeviceAdminReceiver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,10 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenith.focus.accessibility.service.ServiceStateBroadcaster
-import com.zenith.focus.core.designsystem.ZenithEmeraldAccent
 import com.zenith.focus.core.designsystem.ZenithFocusTheme
-import com.zenith.focus.core.designsystem.ZenithNavy
-import com.zenith.focus.core.designsystem.ZenithNavyLight
 import com.zenith.focus.core.time.DateTimeUtils
 import com.zenith.focus.domain.model.BlockEvent
 import com.zenith.focus.domain.model.ContentCategory
@@ -105,7 +96,13 @@ class MainActivity : ComponentActivity() {
         checkAccessibilityStatus()
 
         setContent {
-            ZenithFocusTheme(darkTheme = false) {
+            val appTheme by settingsRepo.appTheme.collectAsState()
+            val darkTheme = when (appTheme) {
+                "LIGHT" -> false
+                "DARK" -> true
+                else -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            ZenithFocusTheme(darkTheme = darkTheme) {
                 val view = androidx.compose.ui.platform.LocalView.current
                 val earthColors = com.zenith.focus.core.designsystem.EarthTheme.colors
                 if (!view.isInEditMode) {
@@ -118,8 +115,8 @@ class MainActivity : ComponentActivity() {
                             window.navigationBarColor = earthColors.canvas.toArgb()
                         }
                         val insets = androidx.core.view.WindowCompat.getInsetsController(window, view)
-                        insets.isAppearanceLightStatusBars = true
-                        insets.isAppearanceLightNavigationBars = true
+                        insets.isAppearanceLightStatusBars = !darkTheme
+                        insets.isAppearanceLightNavigationBars = !darkTheme
                     }
                 }
 
@@ -138,22 +135,7 @@ class MainActivity : ComponentActivity() {
                     val isServiceConnected by ServiceStateBroadcaster.isServiceConnected.collectAsState()
 
                     val context = LocalContext.current
-                    var isDeviceAdminActive by remember {
-                        mutableStateOf(ZenithDeviceAdminReceiver.isAdminActive(context))
-                    }
                     val lifecycleOwner = LocalLifecycleOwner.current
-                    DisposableEffect(lifecycleOwner) {
-                        val observer = LifecycleEventObserver { _, event ->
-                            if (event == Lifecycle.Event.ON_RESUME) {
-                                isDeviceAdminActive = ZenithDeviceAdminReceiver.isAdminActive(context)
-                            }
-                        }
-                        lifecycleOwner.lifecycle.addObserver(observer)
-                        onDispose {
-                            lifecycleOwner.lifecycle.removeObserver(observer)
-                        }
-                    }
-
                     val coroutineScope = rememberCoroutineScope()
 
                     var showLockDialog by remember { mutableStateOf(false) }
@@ -165,11 +147,18 @@ class MainActivity : ComponentActivity() {
                     var showPhysicalAnchorSetupDialog by remember { mutableStateOf(false) }
                     var showGuideDialog by remember { mutableStateOf(false) }
                     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
-                    var pickerInitialMode by remember { mutableStateOf(com.zenith.focus.domain.model.AppLockMode.NUCLEAR_ONLY) }
                     val updateState by updateManager.state.collectAsState()
                     var showGlobalUpdateDialog by remember { mutableStateOf(false) }
                     var userTriggeredUpdateCheck by remember { mutableStateOf(false) }
-                    var canInstallPackages by remember { mutableStateOf(updateManager.canRequestPackageInstalls()) }
+                    var canInstallPackages by remember { mutableStateOf(BuildConfig.ENABLE_SELF_UPDATER && updateManager.canRequestPackageInstalls()) }
+                    val openFocus: () -> Unit = {
+                        when {
+                            nuclearRepo.session.value.isCurrentlyActive() -> showNuclearExtendDialog = true
+                            lockRepo.lockState.value.isCurrentlyActive() -> showUnlockDialog = true
+                            !isServiceConnected -> showAccessibilityDisclosure = true
+                            else -> showLockDialog = true
+                        }
+                    }
                     var selectedTab by remember { mutableIntStateOf(0) } // 0=Home, 1=Protection, 2=Stats, 3=Settings
 
                     // Today's reactive metrics
@@ -222,45 +211,35 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    androidx.compose.runtime.LaunchedEffect(selectedTab, todayTotal) {
-                        refreshFastStats()
-                        refreshHistoryStats()
-                    }
-
-                    // Background tick for lock expiration and fast stats (paused when screen/activity is backgrounded)
-                    androidx.compose.runtime.LaunchedEffect(lifecycleOwner) {
-                        var isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-                        val obs = LifecycleEventObserver { _, event ->
-                            if (event == Lifecycle.Event.ON_RESUME) isResumed = true
-                            else if (event == Lifecycle.Event.ON_PAUSE) isResumed = false
-                        }
-                        lifecycleOwner.lifecycle.addObserver(obs)
-                        try {
-                            while (true) {
-                                if (isResumed) {
-                                    refreshFastStats()
-                                    try {
-                                        nuclearRepo.checkAndUpdateExpiration()
-                                        lockRepo.refreshLockState()
-                                    } catch (ce: kotlinx.coroutines.CancellationException) {
-                                        throw ce
-                                    } catch (_: Throwable) {
-                                    }
-                                    isDeviceAdminActive = ZenithDeviceAdminReceiver.isAdminActive(context)
-                                    canInstallPackages = updateManager.canRequestPackageInstalls()
-                                }
-                                delay(1500L)
+                    // Refresh when the dashboard returns to view. No database polling while paused.
+                    androidx.compose.runtime.LaunchedEffect(lifecycleOwner, selectedTab) {
+                        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            if (BuildConfig.ENABLE_SELF_UPDATER) {
+                                canInstallPackages = updateManager.canRequestPackageInstalls()
                             }
-                        } finally {
-                            lifecycleOwner.lifecycle.removeObserver(obs)
+                            if (selectedTab == 0 || selectedTab == 2) {
+                                while (true) {
+                                    refreshFastStats()
+                                    refreshHistoryStats()
+                                    delay(60_000L)
+                                }
+                            }
                         }
                     }
 
-                    // Automatic OTA update check on launch (with 1.5s delay to let UI settle)
-                    androidx.compose.runtime.LaunchedEffect(Unit) {
-                        if (com.zenith.focus.BuildConfig.ENABLE_SELF_UPDATER) {
-                            delay(1500L)
-                            updateManager.checkForUpdates()
+                    // The OS alarms cover background sessions. While visible, wake at the next
+                    // deadline and re-evaluate on resume, start, extension or cancellation.
+                    androidx.compose.runtime.LaunchedEffect(lifecycleOwner, lockState, nuclearSession) {
+                        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            do {
+                                nuclearRepo.checkAndUpdateExpiration()
+                                lockRepo.refreshLockState()
+                                val remaining = listOfNotNull(
+                                    lockRepo.lockState.value.takeIf { it.isActive }?.remainingMillis(),
+                                    nuclearRepo.session.value.takeIf { it.status == NuclearSessionStatus.ACTIVE }?.remainingMillis()
+                                ).minOrNull() ?: break
+                                delay(remaining.coerceIn(100L, 60_000L))
+                            } while (true)
                         }
                     }
 
@@ -288,14 +267,10 @@ class MainActivity : ComponentActivity() {
                         OnboardingScreen(
                             config = config,
                             isServiceConnected = isServiceConnected,
-                            isDeviceAdminActive = isDeviceAdminActive,
                             onToggleCategory = { category, blocked ->
                                 coroutineScope.launch {
                                     settingsRepo.updateCategory(category, blocked)
                                 }
-                            },
-                            onEnableDeviceAdmin = {
-                                ZenithDeviceAdminReceiver.openDeviceAdminActivation(context)
                             },
                             onCompleteOnboarding = {
                                 coroutineScope.launch {
@@ -332,7 +307,7 @@ class MainActivity : ComponentActivity() {
                                         showGuideDialog = false
                                         selectedTab = tab
                                     },
-                                    onFabClicked = { showLockDialog = true }
+                                    onFabClicked = openFocus
                                 )
                             }
                         ) { paddingValues ->
@@ -345,13 +320,8 @@ class MainActivity : ComponentActivity() {
                                     0 -> HomeScreen(
                                         nuclearSession = nuclearSession,
                                         lockState = lockState,
-                                        config = config,
                                         isServiceConnected = isServiceConnected,
-                                        isDeviceAdminActive = isDeviceAdminActive,
                                         todayTotalBlocks = todayTotal,
-                                        todayShortsBlocks = todayShorts,
-                                        todayReelsBlocks = todayReels,
-                                        todayAdultBlocks = todayAdult,
                                         todayImpulsesDefeated = todayImpulsesDefeated,
                                         todayDoomscrollsBroken = todayDoomscrolls,
                                         todayTamperAttempts = todayTamper,
@@ -363,31 +333,20 @@ class MainActivity : ComponentActivity() {
                                                 showNuclearArmingDialog = true
                                             }
                                         },
-                                        onStartLockClicked = {
-                                            if (nuclearSession.isCurrentlyActive()) {
-                                                android.widget.Toast.makeText(
-                                                    context,
-                                                    "☢️ Nuclear Mode is active! Feeds are already locked unconditionally.",
-                                                    android.widget.Toast.LENGTH_SHORT
-                                                ).show()
-                                            } else {
-                                                showLockDialog = true
-                                            }
-                                        },
+                                        onStartLockClicked = openFocus,
                                         onUnlockClicked = { showUnlockDialog = true },
                                         onNavigateProtection = { selectedTab = 1 },
                                         onNavigateStats = { selectedTab = 2 },
                                         onEnableAccessibility = {
                                             showAccessibilityDisclosure = true
                                         },
-                                        onEnableDeviceAdmin = {
-                                            ZenithDeviceAdminReceiver.openDeviceAdminActivation(context)
-                                        },
                                         onOpenGuide = { showGuideDialog = true },
                                         onNavigateAppLock = { showAppLockScreen = true },
                                         lockedAppsCount = appLockConfig.totalCount
                                     )
                                     1 -> ProtectionScreen(
+                                        isFocusActive = lockState.isCurrentlyActive(),
+                                        isConnected = isServiceConnected,
                                         nuclearSession = nuclearSession,
                                         config = config,
                                         appLockConfig = appLockConfig,
@@ -417,17 +376,11 @@ class MainActivity : ComponentActivity() {
                                         todayImpulsesDefeated = todayImpulsesDefeated,
                                         todayDoomscrollsBroken = todayDoomscrolls,
                                         recentEvents = recentEvents,
-                                        onExportCsv = { statsRepo.exportStatisticsCsv() },
-                                        onClearStats = {
-                                            statsRepo.clearAllStatistics()
-                                            refreshFastStats()
-                                            refreshHistoryStats()
-                                        },
-                                        onNavigateBack = { selectedTab = 0 },
-                                        onNavigateAppLock = { showAppLockScreen = true },
-                                        onStartLockClicked = { showLockDialog = true }
+                                        onNavigateBack = { selectedTab = 0 }
                                     )
                                     3 -> SettingsScreen(
+                                        appTheme = appTheme,
+                                        onSetTheme = { theme -> coroutineScope.launch { settingsRepo.setAppTheme(theme) } },
                                         config = config,
                                         isServiceConnected = isServiceConnected,
                                         isNuclearActive = nuclearSession.isCurrentlyActive(),
@@ -443,8 +396,6 @@ class MainActivity : ComponentActivity() {
                                         onOpenPhysicalAnchorDialog = {
                                             showPhysicalAnchorSetupDialog = true
                                         },
-                                        todayTotalBlocks = todayTotal,
-                                        focusStreakDays = streakDays,
                                         onShowUpdateDialog = {
                                             userTriggeredUpdateCheck = true
                                             updateManager.checkForUpdates()
@@ -466,7 +417,7 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 // Standard Lock Setup Modal
-                                if (showLockDialog) {
+                                if (showLockDialog && !lockState.isCurrentlyActive() && !nuclearSession.isCurrentlyActive()) {
                                     LockSetupDialog(
                                         onDismiss = { showLockDialog = false },
                                         onStartLock = { duration, mode, label ->
@@ -505,7 +456,7 @@ class MainActivity : ComponentActivity() {
                                  }
 
                                  // Physical Anchor Key Setup Modal (NFC Card / QR Key)
-                                 if (showPhysicalAnchorSetupDialog) {
+                                 if (showPhysicalAnchorSetupDialog && !lockState.isCurrentlyActive() && !nuclearSession.isCurrentlyActive()) {
                                      PhysicalAnchorSetupDialog(
                                          config = config,
                                          scannedNfcTagHash = latestNfcHash.value,
@@ -513,13 +464,13 @@ class MainActivity : ComponentActivity() {
                                          onSaveNfcHash = { hash ->
                                              coroutineScope.launch {
                                                  settingsRepo.setNfcAnchorHash(hash)
-                                                 settingsRepo.setPhysicalAnchorEnabled(true)
+                                                 settingsRepo.setPhysicalAnchorEnabled(hash.isNotBlank() || config.qrAnchorHash.isNotBlank())
                                              }
                                          },
                                          onSaveQrHash = { hash ->
                                              coroutineScope.launch {
                                                  settingsRepo.setQrAnchorHash(hash)
-                                                 settingsRepo.setPhysicalAnchorEnabled(true)
+                                                 settingsRepo.setPhysicalAnchorEnabled(hash.isNotBlank() || config.nfcAnchorHash.isNotBlank())
                                              }
                                          },
                                          onToggleEnabled = { enabled ->
@@ -534,7 +485,7 @@ class MainActivity : ComponentActivity() {
                                 // Nuclear Arming Flow Modal (Commitment Warning -> Duration -> 3s Hold to Activate)
                                 if (showNuclearArmingDialog) {
                                     NuclearArmingDialog(
-                                        nuclearAppsCount = appLockConfig.nuclearCount,
+                                        nuclearAppsCount = appLockConfig.totalCount,
                                         isServiceConnected = isServiceConnected,
                                         onEnableAccessibility = {
                                             showNuclearArmingDialog = false
@@ -604,12 +555,14 @@ class MainActivity : ComponentActivity() {
                                     com.zenith.focus.feature.applock.AppLockScreen(
                                         appLockConfig = appLockConfig,
                                         isNuclearActive = nuclearSession.isCurrentlyActive(),
+                                        isFocusActive = lockState.isCurrentlyActive(),
+                                        isConnected = isServiceConnected,
+                                        onEnableAccessibility = { showAccessibilityDisclosure = true },
                                         onBackClicked = { showAppLockScreen = false },
                                         onToggleAppLock = { enabled ->
                                             coroutineScope.launch { appLockRepo.setAppLockEnabled(enabled) }
                                         },
                                         onAddAppsClicked = {
-                                            pickerInitialMode = com.zenith.focus.domain.model.AppLockMode.NUCLEAR_ONLY
                                             showAppPickerDialog = true
                                         },
                                         onUpdateMode = { pkg, mode ->
@@ -622,10 +575,10 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 // App Picker Dialog
-                                if (showAppPickerDialog) {
+                                if (showAppPickerDialog && !lockState.isCurrentlyActive() && !nuclearSession.isCurrentlyActive()) {
                                     com.zenith.focus.feature.applock.AppPickerDialog(
                                         appLockRepository = appLockRepo,
-                                        initialMode = pickerInitialMode,
+                                        initialMode = com.zenith.focus.domain.model.AppLockMode.FOCUS,
                                         onDismiss = { showAppPickerDialog = false },
                                         onAppsSelected = { apps, mode ->
                                             coroutineScope.launch {
@@ -695,7 +648,7 @@ class MainActivity : ComponentActivity() {
         enableNfcForegroundDispatch()
         if (com.zenith.focus.BuildConfig.ENABLE_SELF_UPDATER) {
             val app = application as? ZenithApplication ?: return
-            app.container.updateManager.checkForUpdates()
+            app.container.updateManager.onForeground()
         }
     }
 
@@ -778,7 +731,7 @@ fun ZenithBottomNavigation(
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
         Surface(
-            color = Color.White.copy(alpha = 0.90f),
+            color = earth.surface.copy(alpha = 0.96f),
             shape = RoundedCornerShape(32.dp),
             shadowElevation = 8.dp,
             modifier = Modifier
@@ -839,7 +792,7 @@ fun ZenithBottomNavigation(
 
                 // 3: MORE (SETTINGS)
                 BottomNavItem(
-                    label = "More",
+                    label = "Settings",
                     icon = androidx.compose.material.icons.Icons.Outlined.MoreHoriz,
                     isSelected = selectedTab == 3,
                     onClick = { onTabSelected(3) }

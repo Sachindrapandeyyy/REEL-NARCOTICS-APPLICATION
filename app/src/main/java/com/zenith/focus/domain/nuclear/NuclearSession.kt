@@ -21,39 +21,19 @@ data class NuclearSession(
         nowWallClock: Long = System.currentTimeMillis(),
         nowElapsedRealtime: Long = android.os.SystemClock.elapsedRealtime()
     ): Boolean {
-        if (status != NuclearSessionStatus.ACTIVE) return false
-
-        // Check monotonic elapsed time if device has not rebooted since session start
-        if (startElapsedRealtime > 0L && nowElapsedRealtime >= startElapsedRealtime) {
-            val elapsedFromBoot = nowElapsedRealtime - startElapsedRealtime
-            // If user jumped wall-clock forward, monotonic clock prevents early exit
-            if (elapsedFromBoot < durationMillis) {
-                return true
-            }
-        }
-
-        // Fallback or post-reboot: check wall-clock
-        return nowWallClock < endTimeMillis
+        return remainingMillis(nowWallClock, nowElapsedRealtime) > 0L
     }
 
-    /**
-     * Calculates the true remaining milliseconds.
-     */
     fun remainingMillis(
         nowWallClock: Long = System.currentTimeMillis(),
         nowElapsedRealtime: Long = android.os.SystemClock.elapsedRealtime()
     ): Long {
         if (status != NuclearSessionStatus.ACTIVE) return 0L
-
-        if (startElapsedRealtime > 0L && nowElapsedRealtime >= startElapsedRealtime) {
-            val elapsed = nowElapsedRealtime - startElapsedRealtime
-            val monotonicRemaining = (durationMillis - elapsed).coerceAtLeast(0L)
-            // If wall clock was manipulated forward, respect monotonic remaining
-            if (monotonicRemaining > 0L) {
-                return monotonicRemaining
-            }
+        // A valid elapsed timer stays authoritative even at zero. Falling back at zero
+        // would extend a completed session if the wall clock moved backwards.
+        if (durationMillis > 0L && startElapsedRealtime > 0L && nowElapsedRealtime >= startElapsedRealtime) {
+            return (durationMillis - (nowElapsedRealtime - startElapsedRealtime)).coerceAtLeast(0L)
         }
-
         return (endTimeMillis - nowWallClock).coerceAtLeast(0L)
     }
 

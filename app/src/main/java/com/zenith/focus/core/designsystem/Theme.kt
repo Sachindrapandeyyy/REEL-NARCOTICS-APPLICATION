@@ -21,14 +21,25 @@ private val EtherealColorScheme = lightColorScheme(
     outline = EtherealBorder
 )
 
+private val DarkColorScheme = androidx.compose.material3.darkColorScheme(
+    primary = DarkEarthColors.camelOchre,
+    secondary = OrbitalMint,
+    background = DarkEarthColors.canvas,
+    surface = DarkEarthColors.surface,
+    surfaceVariant = DarkEarthColors.surfaceVariant,
+    onBackground = DarkEarthColors.textPrimary,
+    onSurface = DarkEarthColors.textPrimary,
+    outline = DarkEarthColors.border
+)
+
 @Composable
 fun ZenithFocusTheme(
-    @Suppress("UNUSED_PARAMETER") darkTheme: Boolean = false,
+    darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    CompositionLocalProvider(LocalEarthColors provides SingleEtherealColors) {
+    CompositionLocalProvider(LocalEarthColors provides if (darkTheme) DarkEarthColors else LightEarthColors) {
         MaterialTheme(
-            colorScheme = EtherealColorScheme,
+            colorScheme = if (darkTheme) DarkColorScheme else EtherealColorScheme,
             content = content
         )
     }

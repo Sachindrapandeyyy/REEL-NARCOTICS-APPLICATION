@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.TimeZone
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "zenith_lock_preferences")
@@ -41,6 +43,7 @@ class LockRepositoryImpl(
         private val KEY_LABEL = stringPreferencesKey("lock_label")
     }
 
+    private val transitions = Mutex()
     private val isInitialized = CompletableDeferred<Unit>()
     private val _lockState = MutableStateFlow(LockState())
     override val lockState: StateFlow<LockState> = _lockState.asStateFlow()
@@ -100,6 +103,13 @@ class LockRepositoryImpl(
     override suspend fun startLockUntil(targetTimestampMillis: Long, mode: LockMode, label: String) {
         ensureInitialized()
         val now = System.currentTimeMillis()
+        transitions.withLock {
+            if (!_lockState.value.canStartUntil(targetTimestampMillis, now)) return
+            startSession(now, targetTimestampMillis, mode, label)
+        }
+    }
+
+    private suspend fun startSession(now: Long, targetTimestampMillis: Long, mode: LockMode, label: String) {
         val tzId = TimeZone.getDefault().id
 
         context.dataStore.edit { prefs ->
@@ -146,6 +156,10 @@ class LockRepositoryImpl(
 
     override suspend fun endLock() {
         ensureInitialized()
+        transitions.withLock { finishSession() }
+    }
+
+    private suspend fun finishSession() {
         context.dataStore.edit { prefs ->
             prefs[KEY_IS_ACTIVE] = false
         }
@@ -165,10 +179,9 @@ class LockRepositoryImpl(
 
     override suspend fun refreshLockState() {
         ensureInitialized()
-        val current = _lockState.value
-        val now = System.currentTimeMillis()
-        if (current.isActive && now >= current.endTimeMillis) {
-            endLock()
+        transitions.withLock {
+            val current = _lockState.value
+            if (current.isActive && !current.isCurrentlyActive()) finishSession()
         }
     }
 }

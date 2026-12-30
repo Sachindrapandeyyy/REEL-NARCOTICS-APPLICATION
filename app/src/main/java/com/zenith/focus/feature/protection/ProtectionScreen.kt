@@ -45,10 +45,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +64,8 @@ fun ProtectionScreen(
     nuclearSession: NuclearSession,
     config: ProtectionConfig,
     appLockConfig: AppLockConfig = AppLockConfig(),
+    isFocusActive: Boolean = false,
+    isConnected: Boolean = true,
     onNavigateAppLock: () -> Unit = {},
     onToggleCategory: (ContentCategory, Boolean) -> Unit,
     onToggleBrowserProtection: (Boolean) -> Unit,
@@ -74,21 +74,15 @@ fun ProtectionScreen(
     val earth = EarthTheme.colors
     val scrollState = rememberScrollState()
     val isNuclearActive = nuclearSession.isCurrentlyActive()
+    val canEditShields = !isNuclearActive && !isFocusActive
+    val appLockOn = isConnected && (isNuclearActive || appLockConfig.isAppLockEnabled)
 
     val formattedNuclearEnd = remember(nuclearSession.endTimeMillis) {
         SimpleDateFormat("h:mm a (MMM d)", Locale.getDefault()).format(Date(nuclearSession.endTimeMillis))
     }
 
     // Warm Ivory Linen & Peach Mist Gradient Canvas
-    val canvasBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFAF7F2),
-                Color(0xFFFBF1E8),
-                Color(0xFFF6EFEB)
-            )
-        )
-    }
+    val canvasBrush = remember(earth) { earth.canvasBrush }
 
     Box(
         modifier = Modifier
@@ -101,30 +95,16 @@ fun ProtectionScreen(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 22.dp, vertical = 20.dp)
         ) {
-            // ====================================================================
-            // 1. EDITORIAL HEADER: Shields & Interventions
-            // ====================================================================
+            Text("Shields", color = earth.textPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
             Text(
-                text = "SHIELDS & INTERVENTIONS",
-                color = OrbitalCoral,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Feed & Web Shields",
-                color = earth.textPrimary,
-                fontSize = 28.sp,
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Normal
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Surgical interception & hardware-level dismissal when addictive feeds or explicit loops are opened.",
-                color = earth.textMuted,
-                fontSize = 13.sp,
-                lineHeight = 18.sp
+                text = when {
+                    !isConnected -> "Accessibility is off. Enable it in Settings to use your shields."
+                    isNuclearActive -> "You can change these settings after your session."
+                    isFocusActive -> "End your Focus Lock to change these settings."
+                    else -> "Choose which feeds and websites to block."
+                },
+                color = earth.textMuted, fontSize = 14.sp, lineHeight = 19.sp
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -135,7 +115,7 @@ fun ProtectionScreen(
             if (isNuclearActive) {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                    colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(1.5.dp, OrbitalCoral.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
@@ -165,7 +145,7 @@ fun ProtectionScreen(
                                 letterSpacing = 0.5.sp
                             )
                             Text(
-                                text = "All feeds locked ON until $formattedNuclearEnd. Zero bypass allowed.",
+                                text = "Selected shields stay on until $formattedNuclearEnd.",
                                 color = earth.textPrimary,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp
@@ -181,7 +161,7 @@ fun ProtectionScreen(
             // ====================================================================
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -216,7 +196,7 @@ fun ProtectionScreen(
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "App Lock Shield",
+                                    text = "App Lock",
                                     color = earth.textPrimary,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
@@ -225,19 +205,19 @@ fun ProtectionScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (appLockConfig.isAppLockEnabled) OrbitalMintSoft else earth.surfaceVariant)
+                                        .background(if (appLockOn) OrbitalMintSoft else earth.surfaceVariant)
                                         .padding(horizontal = 7.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = if (appLockConfig.isAppLockEnabled) "ACTIVE" else "OFF",
-                                        color = if (appLockConfig.isAppLockEnabled) OrbitalMint else earth.textMuted,
+                                        text = if (appLockOn) "ON" else "OFF",
+                                        color = if (appLockOn) OrbitalMint else earth.textMuted,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
                             Text(
-                                text = if (appLockConfig.totalCount == 0) "Lock distracting apps & games" else "${appLockConfig.totalCount} apps locked",
+                                text = if (appLockConfig.totalCount == 0) "Lock distracting apps & games" else "Selected apps · ${appLockConfig.totalCount}",
                                 color = earth.textMuted,
                                 fontSize = 12.sp
                             )
@@ -258,12 +238,12 @@ fun ProtectionScreen(
             // ====================================================================
             // 4. GROUP 1: SHORT-FORM ADDICTIVE FEEDS (UNIFIED FROSTED CONTAINER)
             // ====================================================================
-            GroupHeader(title = "SHORT-FORM FEEDS", subtitle = "Sub-16ms surgical dismissal")
+            GroupHeader(title = "SHORT-FORM FEEDS", subtitle = "Choose the feeds you want to block")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -274,9 +254,9 @@ fun ProtectionScreen(
                         icon = Icons.Outlined.PlayCircleOutline,
                         iconTint = OrbitalCoral,
                         title = "YouTube Shorts",
-                        subtitle = "Surgically closes Shorts player while keeping long videos open",
+                        subtitle = "Block Shorts and keep regular videos available",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.YOUTUBE_SHORTS) else config.blockYouTubeShorts,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = { onToggleCategory(ContentCategory.YOUTUBE_SHORTS, it) }
                     )
 
@@ -287,9 +267,9 @@ fun ProtectionScreen(
                         icon = Icons.Outlined.MovieFilter,
                         iconTint = OrbitalViolet,
                         title = "Instagram Reels",
-                        subtitle = "Surgically closes reel player; DMs, feeds & profiles remain open",
+                        subtitle = "Block the Reels player and keep messages available",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.INSTAGRAM_REELS) else config.blockInstagramReels,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = { onToggleCategory(ContentCategory.INSTAGRAM_REELS, it) }
                     )
 
@@ -302,7 +282,7 @@ fun ProtectionScreen(
                         title = "Facebook Reels",
                         subtitle = "Blocks video watch feed and short clip player",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.FACEBOOK_REELS) else config.blockFacebookReels,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = { onToggleCategory(ContentCategory.FACEBOOK_REELS, it) }
                     )
 
@@ -313,9 +293,9 @@ fun ProtectionScreen(
                         icon = Icons.Outlined.Videocam,
                         iconTint = OrbitalAmber,
                         title = "Snapchat Spotlight",
-                        subtitle = "Blocks Spotlight vertical feed; personal snaps & chats remain open",
+                        subtitle = "Block Spotlight and keep chats available",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.SNAPCHAT_SPOTLIGHT) else config.blockSnapchatSpotlight,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = { onToggleCategory(ContentCategory.SNAPCHAT_SPOTLIGHT, it) }
                     )
 
@@ -328,7 +308,7 @@ fun ProtectionScreen(
                         title = "TikTok",
                         subtitle = "Blocks TikTok and TikTok Lite stream sessions",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.TIKTOK) else config.blockTikTok,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = { onToggleCategory(ContentCategory.TIKTOK, it) }
                     )
 
@@ -341,7 +321,7 @@ fun ProtectionScreen(
                         title = "Other Short Videos",
                         subtitle = "Detects generic vertical swipe video containers",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.OTHER_SHORT_VIDEO) else config.blockOtherShortVideo,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = { onToggleCategory(ContentCategory.OTHER_SHORT_VIDEO, it) }
                     )
                 }
@@ -350,14 +330,14 @@ fun ProtectionScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ====================================================================
-            // 5. GROUP 2: EXPLICIT CONTENT BARRIER (UNIFIED FROSTED CONTAINER)
+            // 5. GROUP 2: WEB FILTERS (UNIFIED FROSTED CONTAINER)
             // ====================================================================
-            GroupHeader(title = "EXPLICIT CONTENT BARRIER", subtitle = "Zero-tolerance boundary protection")
+            GroupHeader(title = "EXPLICIT CONTENT BARRIER", subtitle = "Choose what to block in supported browsers")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -370,7 +350,7 @@ fun ProtectionScreen(
                         title = "Adult Websites & Domains",
                         subtitle = "Real-time browser URL check against comprehensive adult blacklist",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.ADULT_WEBSITE) else config.blockAdultWebsites,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = { onToggleCategory(ContentCategory.ADULT_WEBSITE, it) }
                     )
 
@@ -383,7 +363,7 @@ fun ProtectionScreen(
                         title = "Adult Keyword Shield",
                         subtitle = "Scans search queries and active web pages for explicit terminology",
                         isChecked = if (isNuclearActive) nuclearSession.enabledCategories.contains(ContentCategory.ADULT_KEYWORD) else config.blockAdultKeywords,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = { onToggleCategory(ContentCategory.ADULT_KEYWORD, it) }
                     )
                 }
@@ -392,14 +372,14 @@ fun ProtectionScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ====================================================================
-            // 6. GROUP 3: HARDWARE ENFORCEMENT DEPTH (UNIFIED FROSTED CONTAINER)
+            // 6. GROUP 3: Blocking options (UNIFIED FROSTED CONTAINER)
             // ====================================================================
-            GroupHeader(title = "HARDWARE ENFORCEMENT DEPTH", subtitle = "Low-level anti-tamper heuristics")
+            GroupHeader(title = "Blocking options", subtitle = "Choose how to handle blocked content")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -410,9 +390,9 @@ fun ProtectionScreen(
                         icon = Icons.Outlined.Lock,
                         iconTint = OrbitalCoral,
                         title = "Strict Enforcement Mode",
-                        subtitle = "Aggressive foreground ejection to eliminate fast swipe bypasses",
+                        subtitle = "Leave blocked content immediately",
                         isChecked = if (isNuclearActive) true else config.strictMode,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = onToggleStrictMode
                     )
 
@@ -422,10 +402,10 @@ fun ProtectionScreen(
                     ShieldToggleRow(
                         icon = Icons.Outlined.Language,
                         iconTint = OrbitalSky,
-                        title = "Browser Deep URL Inspection",
-                        subtitle = "Inspects browser address bars to catch instant redirect hops",
+                        title = "Browser protection",
+                        subtitle = "Check visible web addresses for blocked sites",
                         isChecked = if (isNuclearActive) true else config.browserProtectionEnabled,
-                        enabled = !isNuclearActive,
+                        enabled = canEditShields,
                         onCheckedChange = onToggleBrowserProtection
                     )
                 }
@@ -529,7 +509,7 @@ private fun ShieldToggleRow(
 @Composable
 fun EtherealDivider() {
     Divider(
-        color = Color(0xFFF0EBE1),
+        color = EarthTheme.colors.border,
         thickness = 1.dp
     )
 }

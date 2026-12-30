@@ -59,7 +59,7 @@ fun AccessibilityDisclosureDialog(
     ) {
         Card(
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFAF7F2)),
+            colors = CardDefaults.cardColors(containerColor = earth.surface),
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .border(1.5.dp, earth.border, RoundedCornerShape(26.dp))
@@ -98,7 +98,7 @@ fun AccessibilityDisclosureDialog(
                 DisclosureBullet(
                     icon = "🛡️",
                     title = "Anti-Tamper Session Protection",
-                    desc = "During active Focus or Nuclear sessions, Accessibility is used to prevent addictive impulse overrides, such as unauthorized force-stopping or putting Reel Narcotics into freezer apps."
+                    desc = "During Focus and Nuclear sessions, the service can close a detected Freeze menu for Reel Narcotics. You can turn off Freezer protection in Settings. Detection depends on what your phone makes visible."
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 

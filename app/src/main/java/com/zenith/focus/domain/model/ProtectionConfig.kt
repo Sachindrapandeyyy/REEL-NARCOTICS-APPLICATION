@@ -22,7 +22,8 @@ data class ProtectionConfig(
     val enablePhysicalAnchor: Boolean = false,
     val nfcAnchorHash: String = "",
     val qrAnchorHash: String = "",
-    val enableAutoGrayscale: Boolean = false
+    val enableAutoGrayscale: Boolean = false,
+    val protectFromFreezer: Boolean = true
 ) {
     fun isCategoryBlocked(category: ContentCategory): Boolean {
         return when (category) {

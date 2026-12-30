@@ -10,7 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.zenith.focus.accessibility.service.ZenithAccessibilityService
+import com.zenith.focus.domain.model.AppLockEligibility
 import com.zenith.focus.domain.model.AppLockConfig
 import com.zenith.focus.domain.model.AppLockMode
 import com.zenith.focus.domain.model.InstalledAppInfo
@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -62,13 +63,13 @@ class AppLockRepositoryImpl(
             runCatching {
                 val jsonArray = JSONArray(json)
                 for (i in 0 until jsonArray.length()) {
-                    val obj = jsonArray.getJSONObject(i)
-                    val pkg = obj.optString("pkg")
+                    val obj = jsonArray.optJSONObject(i) ?: continue
+                    val pkg = obj.optString("pkg").trim()
                     val name = obj.optString("name", pkg)
                     val modeStr = obj.optString("mode", AppLockMode.PERMANENT.name)
                     val mode = runCatching { AppLockMode.valueOf(modeStr) }.getOrDefault(AppLockMode.PERMANENT)
                     val time = obj.optLong("time", System.currentTimeMillis())
-                    if (pkg.isNotBlank()) {
+                    if (AppLockEligibility.canLock(pkg)) {
                         result[pkg.lowercase(Locale.US)] = LockedAppRule(
                             packageName = pkg,
                             appName = name,
@@ -79,6 +80,20 @@ class AppLockRepositoryImpl(
                 }
             }
             return result
+        }
+    }
+
+    private fun reservedPackages(): Set<String> {
+        val homes = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val phone = context.getSystemService(android.telecom.TelecomManager::class.java)
+        return buildSet {
+            add(context.packageName.lowercase(Locale.US))
+            context.packageManager.queryIntentActivities(homes, 0).forEach {
+                it.activityInfo?.packageName?.let { name -> add(name.lowercase(Locale.US)) }
+            }
+            runCatching { phone?.defaultDialerPackage }.getOrNull()?.let { add(it.lowercase(Locale.US)) }
+            runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(context) }
+                .getOrNull()?.let { add(it.lowercase(Locale.US)) }
         }
     }
 
@@ -93,57 +108,41 @@ class AppLockRepositoryImpl(
 
     init {
         externalScope.launch {
-            context.appLockDataStore.data
-                .catch { emit(emptyPreferences()) }
-                .collect { prefs ->
-                    try {
-                        val isEnabled = prefs[KEY_APP_LOCK_ENABLED] ?: true
-                        val rulesJson = prefs[KEY_LOCKED_APPS_JSON]
-                        val rules = deserializeRules(rulesJson)
-                        _appLockConfig.value = AppLockConfig(
-                            isAppLockEnabled = isEnabled,
-                            lockedApps = rules
-                        )
-                    } finally {
-                        isInitialized.complete(Unit)
-                    }
-                }
+            try {
+                val prefs = context.appLockDataStore.data.catch { emit(emptyPreferences()) }.first()
+                _appLockConfig.value = AppLockConfig(
+                    isAppLockEnabled = prefs[KEY_APP_LOCK_ENABLED] ?: true,
+                    lockedApps = deserializeRules(prefs[KEY_LOCKED_APPS_JSON]) - reservedPackages()
+                )
+            } finally {
+                isInitialized.complete(Unit)
+            }
         }
     }
 
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         ensureInitialized()
         writeMutex.withLock {
-            _appLockConfig.value = _appLockConfig.value.copy(isAppLockEnabled = enabled)
             context.appLockDataStore.edit { prefs ->
                 prefs[KEY_APP_LOCK_ENABLED] = enabled
             }
+            _appLockConfig.value = _appLockConfig.value.copy(isAppLockEnabled = enabled)
         }
     }
 
     override suspend fun lockApp(packageName: String, appName: String, mode: AppLockMode) {
-        ensureInitialized()
-        writeMutex.withLock {
-            val normalizedPkg = packageName.trim().lowercase(Locale.US)
-            val updatedMap = _appLockConfig.value.lockedApps.toMutableMap()
-            updatedMap[normalizedPkg] = LockedAppRule(
-                packageName = packageName.trim(),
-                appName = appName.trim(),
-                lockMode = mode,
-                addedTimestamp = System.currentTimeMillis()
-            )
-            _appLockConfig.value = _appLockConfig.value.copy(lockedApps = updatedMap)
-            saveRulesToDataStore(updatedMap)
-        }
+        lockApps(listOf(packageName to appName), mode)
     }
 
     override suspend fun lockApps(apps: List<Pair<String, String>>, mode: AppLockMode) {
         ensureInitialized()
+        val reserved = withContext(Dispatchers.IO) { reservedPackages() }
         writeMutex.withLock {
             val updatedMap = _appLockConfig.value.lockedApps.toMutableMap()
             val now = System.currentTimeMillis()
             for ((pkg, name) in apps) {
                 val normalizedPkg = pkg.trim().lowercase(Locale.US)
+                if (!AppLockEligibility.canLock(normalizedPkg, reserved) || normalizedPkg in updatedMap) continue
                 updatedMap[normalizedPkg] = LockedAppRule(
                     packageName = pkg.trim(),
                     appName = name.trim(),
@@ -151,7 +150,6 @@ class AppLockRepositoryImpl(
                     addedTimestamp = now
                 )
             }
-            _appLockConfig.value = _appLockConfig.value.copy(lockedApps = updatedMap)
             saveRulesToDataStore(updatedMap)
         }
     }
@@ -163,7 +161,6 @@ class AppLockRepositoryImpl(
             val existing = _appLockConfig.value.lockedApps[normalizedPkg] ?: return@withLock
             val updatedMap = _appLockConfig.value.lockedApps.toMutableMap()
             updatedMap[normalizedPkg] = existing.copy(lockMode = mode)
-            _appLockConfig.value = _appLockConfig.value.copy(lockedApps = updatedMap)
             saveRulesToDataStore(updatedMap)
         }
     }
@@ -177,7 +174,6 @@ class AppLockRepositoryImpl(
             }
             val updatedMap = _appLockConfig.value.lockedApps.toMutableMap()
             updatedMap.remove(normalizedPkg)
-            _appLockConfig.value = _appLockConfig.value.copy(lockedApps = updatedMap)
             saveRulesToDataStore(updatedMap)
             true
         }
@@ -188,23 +184,18 @@ class AppLockRepositoryImpl(
         context.appLockDataStore.edit { prefs ->
             prefs[KEY_LOCKED_APPS_JSON] = json
         }
+        _appLockConfig.value = _appLockConfig.value.copy(lockedApps = rules)
     }
 
     override suspend fun getInstalledApps(): List<InstalledAppInfo> = withContext(Dispatchers.IO) {
+        ensureInitialized()
         val pm = context.packageManager
         val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
         }
         val resolveInfoList = pm.queryIntentActivities(mainIntent, 0)
 
-        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_HOME)
-        }
-        val homePackages = pm.queryIntentActivities(homeIntent, 0)
-            .mapNotNull { it.activityInfo?.packageName?.lowercase(Locale.US) }
-            .toSet()
-
-        val selfPackage = context.packageName.lowercase(Locale.US)
+        val reserved = reservedPackages()
         val currentLocked = _appLockConfig.value.lockedApps
 
         val resultList = mutableListOf<InstalledAppInfo>()
@@ -214,19 +205,9 @@ class AppLockRepositoryImpl(
             val pkg = resolveInfo.activityInfo?.packageName ?: continue
             val lowerPkg = pkg.lowercase(Locale.US)
 
-            // Never include self, home launchers, SystemUI, or essential utilities in the picker
-            if (lowerPkg == selfPackage ||
-                homePackages.contains(lowerPkg) ||
-                lowerPkg.contains("systemui") ||
-                lowerPkg == "com.android.settings" ||
-                ZenithAccessibilityService.isEssentialUtility(lowerPkg) ||
-                seenPackages.contains(lowerPkg)
-            ) {
-                continue
-            }
+            if (!AppLockEligibility.canLock(lowerPkg, reserved) || !seenPackages.add(lowerPkg)) continue
 
-            seenPackages.add(lowerPkg)
-            val appLabel = resolveInfo.loadLabel(pm).toString().ifBlank { pkg }
+            val appLabel = runCatching { resolveInfo.loadLabel(pm).toString() }.getOrDefault(pkg).ifBlank { pkg }
             val isSystem = (resolveInfo.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             val lockedRule = currentLocked[lowerPkg]
 

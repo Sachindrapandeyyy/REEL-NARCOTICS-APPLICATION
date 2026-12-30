@@ -1,11 +1,5 @@
 package com.zenith.focus.feature.stats
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,60 +16,45 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MovieFilter
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenith.focus.core.designsystem.*
-import com.zenith.focus.core.time.DateTimeUtils
 import com.zenith.focus.domain.model.BlockEvent
-import com.zenith.focus.domain.model.ContentCategory
 import com.zenith.focus.domain.repository.DailyStat
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+internal fun blockCount(value: Int) = if (value == 1) "1 block" else "$value blocks"
 
 @Composable
 fun StatisticsScreen(
@@ -91,30 +70,15 @@ fun StatisticsScreen(
     todayImpulsesDefeated: Int = 0,
     todayDoomscrollsBroken: Int = 0,
     recentEvents: List<BlockEvent> = emptyList(),
-    onExportCsv: suspend () -> String,
-    onClearStats: suspend () -> Unit,
-    onNavigateBack: () -> Unit = {},
-    onNavigateAppLock: () -> Unit = {},
-    onStartLockClicked: () -> Unit = {}
+    onNavigateBack: () -> Unit = {}
 ) {
     val earth = EarthTheme.colors
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
 
-    var showClearDialog by remember { mutableStateOf(false) }
     var selectedDayIndex by remember { mutableIntStateOf(6) } // Default to today (last of 7 days)
 
     // Warm Ivory Linen & Peach Mist Gradient Canvas
-    val canvasBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFAF7F2),
-                Color(0xFFFBF1E8),
-                Color(0xFFF6EFEB)
-            )
-        )
-    }
+    val canvasBrush = remember(earth) { earth.canvasBrush }
 
     // Today's reclaimed focus minutes (consistent with HomeScreen FocusScoreCalculator formula)
     val todayMinutesSaved = remember(todayTotalBlocks, todayImpulsesDefeated, todayDoomscrollsBroken, todayTamper) {
@@ -164,7 +128,7 @@ fun StatisticsScreen(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White.copy(alpha = 0.90f))
+                        .background(earth.surface.copy(alpha = 0.90f))
                         .border(1.dp, earth.border, RoundedCornerShape(16.dp))
                         .clickable { onNavigateBack() },
                     contentAlignment = Alignment.Center
@@ -178,7 +142,7 @@ fun StatisticsScreen(
                 }
 
                 Text(
-                    text = "Attention Insights",
+                    text = "Insights",
                     color = earth.textPrimary,
                     fontSize = 18.sp,
                     fontFamily = FontFamily.Serif,
@@ -188,7 +152,7 @@ fun StatisticsScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
-                        .background(OrbitalVioletSoft)
+                        .background(earth.camelLight)
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -209,7 +173,7 @@ fun StatisticsScreen(
             // ====================================================================
             Card(
                 shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(28.dp))
@@ -236,7 +200,7 @@ fun StatisticsScreen(
                             .padding(24.dp)
                     ) {
                         Text(
-                            text = "PROTECTED ATTENTION (TODAY)",
+                            text = "ESTIMATED TIME SAVED",
                             color = OrbitalViolet,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
@@ -268,9 +232,9 @@ fun StatisticsScreen(
 
                         Text(
                             text = if (todayTotalBlocks > 0) {
-                                "Deflected $todayTotalBlocks addictive kicks today. Dopamine baseline steady."
+                                "Estimated from ${blockCount(todayTotalBlocks)} today."
                             } else {
-                                "Zero distractions opened today. Perfect mindful focus."
+                                "No blocks recorded today."
                             },
                             color = earth.textMuted,
                             fontSize = 13.sp,
@@ -308,7 +272,7 @@ fun StatisticsScreen(
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -317,7 +281,7 @@ fun StatisticsScreen(
                     // Build 7 padded day entries ending today
                     val paddedDaily = remember(dailyStats, todayTotalBlocks, todayMinutesSaved) {
                         val base: MutableList<DailyStat?> = if (dailyStats.isNotEmpty()) {
-                            dailyStats.takeLast(7).map { it as DailyStat? }.toMutableList()
+                            dailyStats.takeLast(7).toMutableList<DailyStat?>()
                         } else {
                             MutableList(7) { null }
                         }
@@ -443,12 +407,12 @@ fun StatisticsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(OrbitalVioletSoft.copy(alpha = 0.6f))
+                            .background(earth.camelLight.copy(alpha = 0.8f))
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
                             text = if (selBlocks > 0) {
-                                "$selDayTitle • $selBlocks blocks (${selMins}m saved)"
+                                "$selDayTitle • ${blockCount(selBlocks)} (${selMins}m saved)"
                             } else {
                                 "$selDayTitle • 0 distractions intercepted"
                             },
@@ -466,7 +430,7 @@ fun StatisticsScreen(
             // 4. CATEGORY BREAKDOWN: 2x2 BENTO GRID
             // ====================================================================
             Text(
-                text = "INTERCEPTION SOURCES",
+                text = "BLOCKS BY CATEGORY",
                 color = earth.textPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -534,7 +498,7 @@ fun StatisticsScreen(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
-                    text = "RECENT DEFLECTIONS",
+                    text = "RECENT BLOCKS",
                     color = earth.textPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -551,7 +515,7 @@ fun StatisticsScreen(
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -567,13 +531,13 @@ fun StatisticsScreen(
                             Text(text = "🛡️", fontSize = 24.sp)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Zero deflections recorded yet today",
+                                text = "No blocks recorded yet",
                                 color = earth.textPrimary,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Addictive feeds and adult sites will appear here when deflected.",
+                                text = "Blocked apps and feeds will appear here.",
                                 color = earth.textMuted,
                                 fontSize = 11.5.sp,
                                 textAlign = TextAlign.Center
@@ -626,120 +590,8 @@ fun StatisticsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // ====================================================================
-            // 6. ACTION CONTROLS: EXPORT AUDIT CSV & CLEAR HISTORY
-            // ====================================================================
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Export CSV Button
-                OutlinedButton(
-                    onClick = {
-                        coroutineScope.launch {
-                            val csv = onExportCsv()
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            if (clipboard != null) {
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Reel Narcotics Audit CSV", csv))
-                                Toast.makeText(context, "Audit CSV copied to clipboard!", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(context, "Clipboard service unavailable on this device", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FileDownload,
-                        contentDescription = "Export",
-                        tint = earth.textPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Export CSV",
-                        color = earth.textPrimary,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                // Clear History Button
-                OutlinedButton(
-                    onClick = { showClearDialog = true },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Clear",
-                        tint = OrbitalCoral,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Clear Data",
-                        color = OrbitalCoral,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-
             Spacer(modifier = Modifier.height(100.dp))
         }
-    }
-
-    if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = {
-                Text(
-                    text = "Reset Insights Data?",
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif
-                )
-            },
-            text = {
-                Text(
-                    text = "This will erase past interception events and reset the statistics ledger. This action cannot be undone.",
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        coroutineScope.launch {
-                            onClearStats()
-                            showClearDialog = false
-                            Toast.makeText(context, "Statistics reset.", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = OrbitalCoral),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Clear All", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { showClearDialog = false },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Cancel")
-                }
-            },
-            shape = RoundedCornerShape(20.dp),
-            containerColor = Color.White
-        )
     }
 }
 
@@ -754,7 +606,7 @@ private fun StatsBentoCard(
     val earth = EarthTheme.colors
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+        colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
         modifier = modifier.border(1.dp, earth.border, RoundedCornerShape(20.dp))
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

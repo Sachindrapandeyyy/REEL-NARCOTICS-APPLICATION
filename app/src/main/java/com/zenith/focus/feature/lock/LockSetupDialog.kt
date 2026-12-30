@@ -70,7 +70,7 @@ fun LockSetupDialog(
         )
     }
 
-    var selectedPreset by remember { mutableStateOf<PresetDuration?>(presets[4]) } // 1 Hour default
+    var selectedPreset by remember { mutableStateOf<PresetDuration?>(presets[2]) } // 25 minutes
     var isCustomMode by remember { mutableStateOf(false) }
 
     // Granular Custom Timer state: Days, Hours, Minutes (Supports up to 90 Days / 3 Months)
@@ -108,14 +108,7 @@ fun LockSetupDialog(
                     .padding(22.dp)
             ) {
                 Text(
-                    text = "🔒 ARM FOCUS LOCK",
-                    color = earth.forestGreen,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
-                )
-                Text(
-                    text = "Lock In Your Focus",
+                    text = "Focus Lock",
                     color = earth.forestDark,
                     fontSize = 22.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
@@ -123,7 +116,7 @@ fun LockSetupDialog(
                 )
 
                 Text(
-                    text = "Shorts & Reels will be instantly ejected. You retain full access to essential calls, messages & tools.",
+                    text = "Your selected feeds and Focus apps will be blocked for this session.",
                     color = earth.textMuted,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
@@ -464,7 +457,7 @@ fun LockSetupDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = earth.forestGreen),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("ARM LOCK 🔒", color = Color.White, fontWeight = FontWeight.Black)
+                        Text("Start", color = Color.White, fontWeight = FontWeight.Black)
                     }
                 }
             }

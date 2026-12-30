@@ -39,8 +39,11 @@ object HierarchyTraverser {
         val nodeTextMap = mutableMapOf<String, String>()
         var detectedTabBounds: android.graphics.Rect? = null
 
-        val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
-        queue.add(root to 0)
+        // XOS may put the selected flag on the app tile and the label on a child.
+        // Keep that association within one tile, never across the whole picker.
+        data class Entry(val node: AccessibilityNodeInfo, val depth: Int, val selectedTile: Boolean = false)
+        val queue = ArrayDeque<Entry>()
+        queue.add(Entry(root, 0))
         var visitedCount = 0
 
         val lowerRootPkg = packageName.lowercase(java.util.Locale.US)
@@ -50,7 +53,7 @@ object HierarchyTraverser {
         val rootRect = android.graphics.Rect().also { runCatching { root.getBoundsInScreen(it) } }
 
         while (queue.isNotEmpty() && visitedCount < MAX_NODES) {
-            val (node, depth) = queue.poll() ?: break
+            val (node, depth, selectedTile) = queue.poll() ?: break
 
             if (node !== root) {
                 val isVisible = runCatching { node.isVisibleToUser }.getOrDefault(true)
@@ -83,7 +86,7 @@ object HierarchyTraverser {
             }
 
             val isChecked = runCatching { node.isChecked }.getOrDefault(false)
-            val isSelected = runCatching { node.isSelected }.getOrDefault(false) || isChecked
+            val isSelected = runCatching { node.isSelected }.getOrDefault(false) || isChecked || selectedTile
 
             // Extract View ID
             val viewId = runCatching { node.viewIdResourceName }.getOrNull()
@@ -154,10 +157,12 @@ object HierarchyTraverser {
             // Queue children if within max depth
             if (depth < MAX_DEPTH) {
                 val childCount = runCatching { node.childCount }.getOrDefault(0)
-                for (i in 0 until childCount) {
+                val passSelection = isSelected && lowerRootPkg == "com.transsion.xoslauncher" &&
+                    entryName in setOf("icon", "app_item", "app_icon")
+                for (i in 0 until childCount.coerceAtMost(MAX_NODES)) {
                     val child = runCatching { node.getChild(i) }.getOrNull()
                     if (child != null) {
-                        queue.add(child to (depth + 1))
+                        queue.add(Entry(child, depth + 1, passSelection))
                     }
                 }
             }
@@ -172,7 +177,7 @@ object HierarchyTraverser {
         // Drain and recycle any remaining uninspected nodes if loop terminated early
         if (Build.VERSION.SDK_INT < 34) {
             while (queue.isNotEmpty()) {
-                val (leftover, _) = queue.poll() ?: break
+                val leftover = queue.poll()?.node ?: break
                 if (leftover !== root) {
                     @Suppress("DEPRECATION")
                     runCatching { leftover.recycle() }

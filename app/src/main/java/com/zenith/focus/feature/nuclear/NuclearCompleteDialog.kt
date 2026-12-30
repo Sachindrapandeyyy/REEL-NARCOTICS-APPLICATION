@@ -69,7 +69,7 @@ fun NuclearCompleteDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = "NUCLEAR MODE COMPLETE",
+                    text = "NUCLEAR MODE",
                     color = earth.camelOchre,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Black,
@@ -85,7 +85,7 @@ fun NuclearCompleteDialog(
                 )
 
                 Text(
-                    text = "You stayed locked in and focused for $durationText.",
+                    text = "Your timer has ended. You can edit app rules again.",
                     color = earth.textMuted,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
@@ -105,7 +105,7 @@ fun NuclearCompleteDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(text = "Total Protected Duration", color = earth.textMuted, fontSize = 13.sp)
+                            Text(text = "Duration", color = earth.textMuted, fontSize = 13.sp)
                             Text(text = durationText, color = earth.forestDark, fontWeight = FontWeight.Bold)
                         }
 
@@ -115,22 +115,12 @@ fun NuclearCompleteDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(text = "Distractions Blocked", color = earth.textMuted, fontSize = 13.sp)
+                            Text(text = "Blocks", color = earth.textMuted, fontSize = 13.sp)
                             Text(
                                 text = "$totalBlocksDuringSession",
                                 color = earth.forestGreen,
                                 fontWeight = FontWeight.Bold
                             )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(text = "Discipline Score", color = earth.textMuted, fontSize = 13.sp)
-                            Text(text = "100% UNBROKEN", color = earth.camelOchre, fontWeight = FontWeight.Black)
                         }
                     }
                 }
@@ -146,7 +136,7 @@ fun NuclearCompleteDialog(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Text(
-                        text = "RETURN TO DASHBOARD",
+                        text = "Done",
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Black

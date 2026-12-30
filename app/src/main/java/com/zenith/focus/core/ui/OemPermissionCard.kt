@@ -290,7 +290,7 @@ fun OemPermissionCard(
                             OutlinedButton(
                                 onClick = {
                                     if (guidance.step3ButtonLabel != null) {
-                                        OemNavigationManager.openOemAutostart(context)
+                                        OemNavigationManager.openBackgroundSettings(context, guidance.brand)
                                     } else {
                                         OemNavigationManager.requestIgnoreBatteryOptimization(context)
                                     }

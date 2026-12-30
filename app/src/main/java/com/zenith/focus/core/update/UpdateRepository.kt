@@ -108,8 +108,9 @@ class UpdateRepositoryImpl(
                 )
             }
 
-            saveLastCheckedTime(System.currentTimeMillis())
             Result.success(manifest)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(UpdateException.NetworkException("Network error while checking for updates: ${e.localizedMessage}", e))
         } finally {

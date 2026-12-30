@@ -1,8 +1,5 @@
 package com.zenith.focus.feature.onboarding
 
-import android.content.Context
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,8 +24,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import com.zenith.focus.R
 import com.zenith.focus.core.designsystem.*
 import com.zenith.focus.core.ui.OemPermissionCard
-import com.zenith.focus.core.ui.RestrictedSettingsBanner
 import com.zenith.focus.core.ui.RestrictedSettingsGuideDialog
 import com.zenith.focus.domain.model.ContentCategory
 import com.zenith.focus.domain.model.ProtectionConfig
@@ -60,9 +54,7 @@ import com.zenith.focus.feature.protection.EtherealToggle
 fun OnboardingScreen(
     config: ProtectionConfig,
     isServiceConnected: Boolean,
-    isDeviceAdminActive: Boolean = false,
     onToggleCategory: (ContentCategory, Boolean) -> Unit,
-    onEnableDeviceAdmin: () -> Unit = {},
     onCompleteOnboarding: () -> Unit
 ) {
     val earth = EarthTheme.colors
@@ -88,15 +80,7 @@ fun OnboardingScreen(
     }
 
     // Warm Ivory Linen & Peach Mist Gradient Canvas
-    val canvasBrush = remember {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFAF7F2),
-                Color(0xFFFBF1E8),
-                Color(0xFFF6EFEB)
-            )
-        )
-    }
+    val canvasBrush = remember(earth) { earth.canvasBrush }
 
     Box(
         modifier = Modifier
@@ -151,7 +135,7 @@ fun OnboardingScreen(
                     // STEP 1: VALUE PROPOSITION HERO
                     0 -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "REEL NARCOTICS • 100% OFFLINE",
+                            text = "REEL NARCOTICS",
                             color = OrbitalCoral,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
@@ -169,7 +153,7 @@ fun OnboardingScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Surgical distraction blocker engineered to destroy endless dopamine loops. Keeps long tutorials and chats open, but terminates infinite feeds the instant they appear.",
+                            text = "Choose the apps and feeds you want to pause, then set a timer.",
                             color = earth.textMuted,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center,
@@ -180,17 +164,17 @@ fun OnboardingScreen(
                         // 3 Value Pillars
                         Card(
                             shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                            colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .border(1.dp, earth.border, RoundedCornerShape(22.dp))
                         ) {
                             Column(modifier = Modifier.padding(18.dp)) {
-                                ValuePillarRow("🛡️", "Surgical Precision", "Only kills Shorts & Reels. YouTube tutorials & DMs stay accessible.")
+                                ValuePillarRow("🛡️", "Feed controls", "Block Shorts and Reels while keeping regular videos and chats available.")
                                 Spacer(modifier = Modifier.height(14.dp))
-                                ValuePillarRow("🔒", "100% Offline & Private", "Zero tracking, zero cloud accounts, zero ads, and zero telemetry.")
+                                ValuePillarRow("🔒", "Local storage", "Your app rules and focus history stay on this device.")
                                 Spacer(modifier = Modifier.height(14.dp))
-                                ValuePillarRow("⚡", "Sub-Millisecond Response", "Terminates addictive feeds instantly before your dopamine spike triggers.")
+                                ValuePillarRow("⚡", "App Lock", "Choose Focus, Nuclear or 24/7 for each app.")
                             }
                         }
                     }
@@ -198,7 +182,7 @@ fun OnboardingScreen(
                     // STEP 2: SMART SHIELD SETUP
                     1 -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "STEP 2 OF 3 • SMART PERMISSION",
+                            text = "STEP 2 OF 3 • ACCESSIBILITY",
                             color = OrbitalCoral,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
@@ -215,7 +199,7 @@ fun OnboardingScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Used strictly to detect when short-form video players appear so Reel Narcotics can close them. Your chats, photos, and passwords are NEVER collected.",
+                            text = "The shield checks visible screen labels and web addresses on your device. It can use Back or Home to block selected apps, feeds and supported Freeze menus.",
                             color = earth.textMuted,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center,
@@ -250,7 +234,7 @@ fun OnboardingScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Select which addictive feeds Reel Narcotics should intercept:",
+                            text = "Choose what to block. You can change these settings later.",
                             color = earth.textMuted,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center
@@ -259,7 +243,7 @@ fun OnboardingScreen(
 
                         Card(
                             shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                            colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .border(1.dp, earth.border, RoundedCornerShape(22.dp))

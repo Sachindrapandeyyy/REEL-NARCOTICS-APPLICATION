@@ -52,6 +52,7 @@ class SettingsRepositoryImpl(
         private val KEY_ENABLE_PHYSICAL_ANCHOR = booleanPreferencesKey("enable_physical_anchor")
         private val KEY_NFC_ANCHOR_HASH = stringPreferencesKey("nfc_anchor_hash")
         private val KEY_QR_ANCHOR_HASH = stringPreferencesKey("qr_anchor_hash")
+        private val KEY_FREEZER_GUARD = booleanPreferencesKey("freezer_guard")
         private val KEY_ENABLE_AUTO_GRAYSCALE = booleanPreferencesKey("enable_auto_grayscale")
         private val KEY_FRICTION_TYPE = stringPreferencesKey("friction_type")
         private val KEY_UNLOCK_PHRASE = stringPreferencesKey("unlock_phrase")
@@ -143,6 +144,7 @@ class SettingsRepositoryImpl(
             enablePhysicalAnchor = prefs[KEY_ENABLE_PHYSICAL_ANCHOR] ?: false,
             nfcAnchorHash = prefs[KEY_NFC_ANCHOR_HASH] ?: "",
             qrAnchorHash = prefs[KEY_QR_ANCHOR_HASH] ?: "",
+            protectFromFreezer = prefs[KEY_FREEZER_GUARD] ?: true,
             enableAutoGrayscale = prefs[KEY_ENABLE_AUTO_GRAYSCALE] ?: false
         )
         _protectionConfig.value = config
@@ -229,6 +231,7 @@ class SettingsRepositoryImpl(
                 prefs[KEY_ENABLE_PHYSICAL_ANCHOR] = config.enablePhysicalAnchor
                 prefs[KEY_NFC_ANCHOR_HASH] = config.nfcAnchorHash
                 prefs[KEY_QR_ANCHOR_HASH] = config.qrAnchorHash
+                prefs[KEY_FREEZER_GUARD] = config.protectFromFreezer
                 prefs[KEY_ENABLE_AUTO_GRAYSCALE] = config.enableAutoGrayscale
             }
         }

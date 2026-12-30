@@ -1,35 +1,33 @@
-# <p align="center"><img src="docs/assets/logo.png" width="110" height="110" alt="Reel Narcotics Logo" style="border-radius: 24px; box-shadow: 0 8px 24px rgba(16, 185, 129, 0.25);" /></p>
+# Reel Narcotics for Android
 
-<h1 align="center">REEL NARCOTICS ⚡</h1>
+Choose the feeds and apps to put on hold while you focus. The app evaluates rules on your device. The direct APK checks for signed updates on the web.
 
-<p align="center">
-  <strong>Surgical distraction blocker for Android engineered to destroy short-form dopamine loops.</strong><br>
-  <em>100% Offline • Zero Telemetry • Absolute-Timestamp Focus Locks • Multi-OEM Certified</em>
-</p>
+**[Download the stable APK](https://reel-narcotics.vercel.app/reel-narcotics-latest.apk)** · [Website](https://reel-narcotics.vercel.app/) · [GitHub releases](https://github.com/Sachindrapandeyyy/REEL-NARCOTICS-APPLICATION/releases/latest) · [Hinglish guide](PROJECT_GUIDE_HINGLISH.md) · [Privacy](PRIVACY.md)
 
-<p align="center">
-  <a href="https://reel-narcotics.vercel.app/"><img src="https://img.shields.io/badge/Live%20Website-Visit%20Site-10B981?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Live Site"></a>
-  <a href="https://reel-narcotics.vercel.app/reel-narcotics-latest.apk"><img src="https://img.shields.io/badge/Download-Latest%20stable%20APK-059669?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"></a>
-  <a href="PROJECT_GUIDE_HINGLISH.md"><img src="https://img.shields.io/badge/Project%20Guide-Hinglish%20Docs-8B5CF6?style=for-the-badge&logo=markdown&logoColor=white" alt="Hinglish Project Guide"></a>
-  <img src="https://img.shields.io/badge/Android-8.0%20--%2015-141D32?style=for-the-badge&logo=android&logoColor=34D399" alt="Android Support">
-  <img src="https://img.shields.io/badge/Privacy-100%25%20Offline-070A11?style=for-the-badge&logo=shield&logoColor=white" alt="100% Offline">
-</p>
+## Version 3.1.0 · Build 42
 
-> 💡 **Hinglish Documentation Available:**  
-> Complete project explanation, live demo presentation flow, tech stack, and in-depth feature breakdown in Hinglish is available at [**PROJECT_GUIDE_HINGLISH.md**](PROJECT_GUIDE_HINGLISH.md).
-
----
-
-## 📱 Visual Showcase (v2.5.0 Production Build)
-
-Captured live on device running Android 13 with active Focus Lock:
-
-| 1. Focus Command Center | 2. Content Shields | 3. App Lock Armor | 4. Attention Insights | 5. Settings & Guard |
+| Home | Focus Lock | Shields | App Lock | Settings |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/assets/screenshot_home.png" width="180" alt="Home Dashboard" /> | <img src="docs/assets/screenshot_shields.png" width="180" alt="Content Shield" /> | <img src="docs/assets/screenshot_applock.png" width="180" alt="App Lock Armor" /> | <img src="docs/assets/screenshot_stats.png" width="180" alt="Attention Insights" /> | <img src="docs/assets/screenshot_settings.png" width="180" alt="Settings & Guard" /> |
-| **Active Lock & Timer**<br>Live session countdown, real-time status badge & one-tap challenges. | **Surgical Enforcement**<br>Granular platform toggles: Shorts, Reels, Spotlight, Adult Web. | **App Lock Armor**<br>Permanent 24/7 or Nuclear Session app locking with 0ms ejection. | **Attention Insights**<br>Reclaimed minutes, weekly pattern graphs & deflection ledger. | **Daily Habit Engine**<br>Morning Focus Pledge, Evening Victory Digest & Night theme. |
+| <img width="180" src="docs/assets/screenshot_home.png" alt="Start a session"> | <img width="180" src="docs/assets/screenshot_focus.png" alt="Countdown in dark mode"> | <img width="180" src="docs/assets/screenshot_shields.png" alt="Feed selection"> | <img width="180" src="docs/assets/screenshot_applock.png" alt="App rules"> | <img width="180" src="docs/assets/screenshot_settings.png" alt="Battery and Freezer settings"> |
 
----
+Screens rendered with sample data in Android 15 UI tests.
+
+- The new home screen puts the timer, focus score and app rules together. Search keeps earlier selections.
+- **Settings → Battery optimization** shows the Android Doze exemption and opens the system list. Only change this if sessions stop early. An exemption can increase power use. OEM auto-start is a separate control.
+- The direct build checks on opening, at most once every six hours after success. For an immediate check, use **Settings → About & updates → Update**. Android asks you to confirm installation.
+- If you use the separate Preview, install stable alongside it, disable the Preview Shield and enable the stable Shield. The preview uses separate data and has no updater.
+
+### Blocking rules
+
+| Rule | Outside a session | Focus Lock | Nuclear Mode |
+| --- | --- | --- | --- |
+| Focus | Open | Block | Block |
+| Nuclear | Open | Open | Block |
+| 24/7 | Block | Block | Block |
+
+Accessibility must be connected. Neither session requires Device Administrator. Turning off App Lock pauses rules outside Nuclear Mode. End the session to edit app rules, feed choices, the PIN, pledge or physical key. Use the timer or the center button to manage an existing session.
+
+**Freezer protection** is optional and applies only during a Focus or Nuclear session. When Android exposes a supported freeze menu with this app's label, the service can request Back. It cannot undo a system suspension, intercept a silent freeze, or act after Android stops the service. Normal desktop icons and generic app pickers alone do not qualify. Use Settings to turn off the Freezer check independently.
 
 ## 🚀 Why Reel Narcotics?
 
@@ -44,9 +42,9 @@ Modern social platforms intentionally deploy variable reward loops and infinite 
 
 ---
 
-## 🛡️ Multi-OEM Compatibility & Safety Certification (v2.4.2)
+## 🛡️ Manufacturer-specific setup guidance
 
-Reel Narcotics has been engineered and certified to run cleanly without battery suspension or false positives across all major smartphone manufacturers:
+The following setup paths vary by device and OS version. Test on your target firmware.
 
 | Manufacturer | Custom OS | Engineering Solution Applied |
 | :--- | :--- | :--- |
@@ -57,25 +55,13 @@ Reel Narcotics has been engineered and certified to run cleanly without battery 
 | **Infinix / Tecno / itel** | XOS / HiOS | Custom XOS flow (no phantom 3-dots), Phone Master autostart trigger, whitelisted Transsion dialer & tools |
 | **Google Pixel / Motorola** | Stock AOSP | Standard AOSP permission flows, native 3-dots unfreeze guide, battery optimization exemption |
 
-### ⚡ Universal 0ms Wildcard Immunity
-Emergency calls, alarms, and productivity tools are safeguarded at the root accessibility layer:
-```kotlin
-fun isEssentialUtility(pkg: String): Boolean {
-    return pkg.contains("dialer") || pkg.contains("incallui") || pkg.contains("telecom") ||
-           pkg.contains("calculator") || pkg.contains("deskclock") || pkg.contains("clockpackage") ||
-           pkg.contains("bbkclock") || pkg.contains("camera") || pkg.contains("gallery") ||
-           pkg.contains("alarmclock") || pkg.contains("emergency")
-}
-```
-If an event originates from any dialer or essential tool, Reel Narcotics exits in **0ms** without evaluating any blocking rule.
+### App eligibility
 
----
+The picker lists launchable apps visible to the current Android profile. Explicit App Lock selections are separate from feed detection. Home launchers, default dialer and SMS packages, emergency and critical system functions are excluded. Some manufacturer-specific or managed apps may be unavailable.
 
-## 🔒 100% Offline • Zero Telemetry Guarantee
+### Local data
 
-- **Zero Network Traffic**: All detection, heuristic analysis, and blocking logic execute strictly on-device.
-- **Zero Cloud Services**: No Firebase, no AWS, no Supabase, no third-party analytics, and zero advertising SDKs.
-- **Local Relational Database**: All statistics, streak counters, and block events are stored in a local SQLite database (`zenith_focus.db`).
+The blocking engine works on the device. The GitHub distribution can check for updates over the network. See [PRIVACY.md](PRIVACY.md) for stored data and the difference between builds.
 
 ---
 
@@ -84,27 +70,20 @@ If an event originates from any dialer or essential tool, Reel Narcotics exits i
 - **🌅 Morning Focus Pledge (8:00 AM)**: Daily morning intention alert before scrolling starts.
 - **🔥 Evening Victory Digest (9:00 PM)**: Summary celebrating total distractions blocked, minutes saved, and active focus streak.
 - **🌙 Bedtime Sleep Shield (11:00 PM – 6:30 AM)**: Automatic overnight feed barrier.
-- **Android 13+ Notification Shield**: Full `POST_NOTIFICATIONS` runtime declaration ensures alerts are never silently dropped by modern Android systems.
+- On Android 13 and later, allow notifications if you want these reminders. Android may delay them.
 
 ---
 
-## 🛠️ Build & Installation
+## Build and test
 
-### Build Signed Release APK
-```bash
-./gradlew assembleRelease --no-daemon
-```
-The output APK will be generated at:
-`app/build/outputs/apk/release/app-release.apk`
+Use JDK 17 and Android SDK 35. Use `gradlew.bat` on Windows.
 
-### Install via ADB
-```bash
-adb install -r -d -g app/build/outputs/apk/release/app-release.apk
+```sh
+./gradlew testGithubDirectReleaseUnitTest testPlayStoreDebugUnitTest
+./gradlew testGithubDirectDebugUnitTest -PuiChecks
+./gradlew assembleGithubDirectDebug -PpreviewInstall
 ```
 
----
+The screen tests write to `app/build/reports/ui`. The last command builds a separate debug package for testing. See [release instructions](RELEASE.md) for public builds.
 
-## 📄 License & Disclaimer
-
-Released under the [Apache 2.0 License](LICENSE).  
-Reel Narcotics is designed for personal digital wellbeing and discipline enhancement. All platform names and trademarks belong to their respective owners.
+Reel Narcotics is designed for personal digital wellbeing. All platform names and trademarks belong to their respective owners.

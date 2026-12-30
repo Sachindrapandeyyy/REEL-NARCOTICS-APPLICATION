@@ -15,6 +15,9 @@ data class LockState(
         return isActive && nowMillis < endTimeMillis
     }
 
+    fun canStartUntil(targetMillis: Long, nowMillis: Long): Boolean =
+        targetMillis > nowMillis && !isCurrentlyActive(nowMillis)
+
     fun remainingMillis(nowMillis: Long = System.currentTimeMillis()): Long {
         if (!isActive) return 0L
         return (endTimeMillis - nowMillis).coerceAtLeast(0L)

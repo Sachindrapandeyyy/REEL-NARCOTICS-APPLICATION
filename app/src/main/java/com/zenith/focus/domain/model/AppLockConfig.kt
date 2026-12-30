@@ -6,13 +6,17 @@ data class AppLockConfig(
 ) {
     fun isPackageLocked(
         packageName: String,
-        isNuclearActive: Boolean
+        isNuclearActive: Boolean,
+        isFocusActive: Boolean = false
     ): Boolean {
-        val rule = lockedApps[packageName.lowercase(java.util.Locale.US)] ?: return false
+        if (!AppLockEligibility.canLock(packageName)) return false
+        val rule = getRule(packageName) ?: return false
+        if (isNuclearActive) return true
+        if (!isAppLockEnabled) return false
         return when (rule.lockMode) {
-            AppLockMode.PERMANENT -> isAppLockEnabled || isNuclearActive
-            AppLockMode.NUCLEAR_ONLY -> isNuclearActive
-            AppLockMode.BOTH -> isNuclearActive || isAppLockEnabled
+            AppLockMode.PERMANENT, AppLockMode.BOTH -> true
+            AppLockMode.FOCUS -> isFocusActive
+            AppLockMode.NUCLEAR_ONLY -> false
         }
     }
 
@@ -22,5 +26,5 @@ data class AppLockConfig(
 
     val totalCount: Int get() = lockedApps.size
     val permanentCount: Int get() = lockedApps.values.count { it.lockMode == AppLockMode.PERMANENT || it.lockMode == AppLockMode.BOTH }
-    val nuclearCount: Int get() = lockedApps.values.count { it.lockMode == AppLockMode.NUCLEAR_ONLY || it.lockMode == AppLockMode.BOTH }
+    val nuclearCount: Int get() = lockedApps.values.count { it.lockMode != AppLockMode.PERMANENT }
 }

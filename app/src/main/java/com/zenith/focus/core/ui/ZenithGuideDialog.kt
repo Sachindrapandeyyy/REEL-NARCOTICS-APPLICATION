@@ -123,29 +123,29 @@ fun ZenithGuideDialog(
                     GuideItemCard(
                         icon = "⚡",
                         title = "2. App Lock Shield",
-                        tag = "Permanent & Nuclear",
-                        description = "Lock distracting whole applications (games, shopping, social apps):\n• 🔒 Permanent (24/7): Continuous protection around the clock.\n• ☢️ Nuclear Only: Locked only when a Nuclear session is active, leaving them accessible during normal work."
+                        tag = "When apps are blocked",
+                        description = "Focus applies during Focus Lock and Nuclear Mode. Nuclear applies only during Nuclear Mode. Choose 24/7 to block an app whenever App Lock is on. All saved rules apply during Nuclear Mode."
                     )
 
                     GuideItemCard(
                         icon = "☢️",
                         title = "3. Nuclear Mode",
-                        tag = "Zero-Cheat Commitment",
-                        description = "Armed with a deliberate 3-second hold gesture. Once active, all shield settings, app locks, and deactivation toggles are strictly locked until the timer expires. No early unlocks, no cheat codes."
+                        tag = "Timed session",
+                        description = "Hold for three seconds to start. Check your duration first. Nuclear Mode has no early unlock in the app."
                     )
 
                     GuideItemCard(
                         icon = "🌙",
                         title = "4. Bedtime Sleep Shield",
                         tag = "Late-Night Protection",
-                        description = "Automatically locks feeds between 11:00 PM and 6:30 AM to prevent late-night doomscrolling in bed. Can be toggled on or off from Settings."
+                        description = "Blocks selected feeds on your bedtime schedule. Change the hours in Settings."
                     )
 
                     GuideItemCard(
                         icon = "🔐",
-                        title = "5. Anti-Uninstall (Device Admin)",
-                        tag = "System Guard",
-                        description = "Prevents impulsive uninstallation of Reel Narcotics from Android launcher or Play Store. Once activated, Android requires Device Admin authorization before the app can ever be removed."
+                        title = "5. Freezer protection",
+                        tag = "Optional",
+                        description = "During a session, Reel Narcotics can close supported Freeze menus that show this app. This depends on Accessibility and your phone. You can turn the feature off in Settings."
                     )
 
 

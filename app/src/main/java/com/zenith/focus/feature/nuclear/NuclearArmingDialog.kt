@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,12 +31,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -55,10 +52,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.zenith.focus.core.designsystem.*
 import com.zenith.focus.core.time.DateTimeUtils
 import com.zenith.focus.domain.model.ContentCategory
-import com.zenith.focus.receiver.ZenithDeviceAdminReceiver
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -111,22 +108,8 @@ fun NuclearArmingDialog(
 
     val view = LocalView.current
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val scrollState = rememberScrollState()
-
-    var isAdminActive by remember { mutableStateOf(ZenithDeviceAdminReceiver.isAdminActive(context)) }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                isAdminActive = ZenithDeviceAdminReceiver.isAdminActive(context)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
+    LaunchedEffect(step) { scrollState.scrollTo(0) }
 
     val durations = remember {
         listOf(
@@ -148,13 +131,14 @@ fun NuclearArmingDialog(
         SimpleDateFormat("h:mm a (MMM d, yyyy)", Locale.getDefault()).format(Date(target))
     }
 
-    Dialog(onDismissRequest = {
-        if (step == 0) onDismiss() else step = 0
-    }) {
+    Dialog(
+        onDismissRequest = { if (step == 0) onDismiss() else step = 0 },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = EarthSurfaceLinenSoft,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(16.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -205,7 +189,7 @@ fun NuclearArmingDialog(
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text(
-                                text = "STRICT IRREVERSIBLE COMMITMENT:",
+                                text = "Before you start",
                                 color = EarthCamelOchre,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Black,
@@ -213,10 +197,7 @@ fun NuclearArmingDialog(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "• You choose what to lock below. Selected feeds are 100% blocked.\n" +
-                                       "• Unselected apps remain accessible for your workflow.\n" +
-                                       "• Once armed, the lock CANNOT be stopped early.\n" +
-                                       "• Anti-tamper & reboot persistence active for locked items.",
+                                text = "Nuclear Mode blocks the feeds you select and every app on your App Lock list. Keep Accessibility connected. There is no early unlock in the app.",
                                 color = EarthTextDark,
                                 fontSize = 11.5.sp,
                                 lineHeight = 16.sp,
@@ -635,7 +616,7 @@ fun NuclearArmingDialog(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = if (nuclearAppsCount == 0) "No apps set for Nuclear Mode" else "$nuclearAppsCount installed apps locked",
+                                        text = if (nuclearAppsCount == 0) "No apps set for Nuclear Mode" else "Selected apps · $nuclearAppsCount",
                                         color = EarthTextMuted,
                                         fontSize = 10.5.sp
                                     )
@@ -692,43 +673,6 @@ fun NuclearArmingDialog(
                         }
                     }
 
-                    if (!isAdminActive) {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Card(
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = EarthSurfaceLinen),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, EarthCamelOchre.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "🔒 Uninstall Protection Required",
-                                    color = EarthForestDark,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "Nuclear Mode cannot be uninstalled or modified while your timer runs. Please activate Device Administrator to seal the lock.",
-                                    color = EarthTextMuted,
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp,
-                                    modifier = Modifier.padding(vertical = 4.dp)
-                                )
-                                Button(
-                                    onClick = { ZenithDeviceAdminReceiver.openDeviceAdminActivation(context) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = EarthCamelOchre),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(36.dp)
-                                ) {
-                                    Text("ACTIVATE UNINSTALL PROTECTION ➔", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-
                     Spacer(modifier = Modifier.height(18.dp))
 
                     Row(
@@ -754,9 +698,6 @@ fun NuclearArmingDialog(
                                             onEnableAccessibility?.invoke()
                                                 ?: com.zenith.focus.core.permission.OemNavigationManager.openAccessibilitySettings(context)
                                         }
-                                        !isAdminActive -> {
-                                            ZenithDeviceAdminReceiver.openDeviceAdminActivation(context)
-                                        }
                                         else -> {
                                             onArmSession(selectedDurationMillis, selectedCategories)
                                             step = 1
@@ -775,8 +716,7 @@ fun NuclearArmingDialog(
                                 text = when {
                                     !canProceed -> "SELECT A SHIELD"
                                     !isServiceConnected -> "ENABLE SHIELD ➔"
-                                    !isAdminActive -> "1. ACTIVATE ADMIN"
-                                    else -> "PROCEED ➔"
+                                    else -> "Review"
                                 },
                                 color = Color.White,
                                 fontWeight = FontWeight.Black
@@ -865,7 +805,7 @@ fun NuclearArmingDialog(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "$nuclearAppsCount installed apps locked for this session",
+                                    text = "All selected apps will be blocked.",
                                     color = EarthTextDark,
                                     fontSize = 11.5.sp
                                 )
@@ -876,7 +816,7 @@ fun NuclearArmingDialog(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "⚠️ Once activated, you CANNOT cancel or unlock until the timer reaches zero. Hold below to seal your focus.",
+                        text = "Check the duration before you start. Hold for 3 seconds to activate Nuclear Mode.",
                         color = EarthCamelOchre,
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
@@ -983,7 +923,7 @@ fun HoldToActivateButton(
             horizontalArrangement = Arrangement.Center
         ) {
             Text(
-                text = if (isHolding) "KEEP HOLDING... (${(animatedProgress * 100).toInt()}%)" else "HOLD TO ACTIVATE ☢️",
+                text = if (isHolding) "KEEP HOLDING... (${(animatedProgress * 100).toInt()}%)" else "HOLD TO ACTIVATE",
                 color = if (animatedProgress > 0.4f) Color.White else EarthForestDark,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Black,

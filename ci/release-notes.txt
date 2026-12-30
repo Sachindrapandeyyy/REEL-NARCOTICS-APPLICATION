@@ -1,0 +1,5 @@
+Start Focus from a simpler home screen, with light and dark themes.
+Pick apps for Focus, Nuclear or 24/7 rules. Search keeps your selections.
+Freezer protection checks the selected app in supported XOS pickers during a session.
+Review battery optimization in Settings. Idle shields skip unnecessary screen scans.
+The updater keeps your download when you return from Android settings.

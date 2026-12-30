@@ -24,7 +24,7 @@ val EtherealBorder = Color(0xFFEFE8DE)
 val EtherealBorderSubtle = Color(0xFFF7F2EB)
 
 val EtherealTextPrimary = Color(0xFF1E1A22)
-val EtherealTextMuted = Color(0xFF8E889B)
+val EtherealTextMuted = Color(0xFF6F687B)
 val EtherealTextSubtle = Color(0xFFAFA9B8)
 
 // Orbital Status & Feature Highlights
@@ -178,7 +178,29 @@ val SingleEtherealColors = EarthColors(
 )
 
 val LightEarthColors = SingleEtherealColors
-val DarkEarthColors = SingleEtherealColors
+val DarkEarthColors = SingleEtherealColors.copy(
+    canvas = Color(0xFF17151D),
+    canvasElevated = Color(0xFF1D1922),
+    surface = Color(0xFF26232E),
+    surfaceSoft = Color(0xFF211E28),
+    surfaceVariant = Color(0xFF35303E),
+    border = Color(0xFF494352),
+    borderSubtle = Color(0xFF36313E),
+    textPrimary = Color(0xFFF7F3FB),
+    textMuted = Color(0xFFC3BCCF),
+    textSubtle = Color(0xFFAFA7BC),
+    forestDark = Color(0xFFF7F3FB),
+    camelOchre = Color(0xFFC3A7FF),
+    camelLight = Color(0xFF413357),
+    gaugeTrack = Color(0xFF453B53),
+    isDark = true
+)
+
+val EarthColors.canvasBrush: androidx.compose.ui.graphics.Brush
+    get() = androidx.compose.ui.graphics.Brush.verticalGradient(
+        if (isDark) listOf(canvas, canvasElevated, surfaceSoft)
+        else listOf(canvas, EtherealCanvasBlush, EtherealCanvasWarm)
+    )
 
 val LocalEarthColors = androidx.compose.runtime.staticCompositionLocalOf { SingleEtherealColors }
 

@@ -1,56 +1,22 @@
-# Zenith Focus Privacy Model ???
+# Reel Narcotics data and permissions
 
-Zenith Focus was engineered from day one under a strict, non-negotiable principle: **Your personal data and screen content must never leave your physical device.**
+## Accessibility
 
----
+The service processes accessible window information on the phone. This can include the app package, UI labels, selected controls, resource IDs and browser address-bar text. These can contain sensitive information. The service can request Back or Home when a rule matches.
 
-## 1. Zero Internet Permission (OS-Level Enforcement)
+The optional Freezer protection checks supported menus for this app during Focus and Nuclear sessions. It can be turned off in Settings. The operating system controls the Accessibility permission.
 
-In AndroidManifest.xml, Zenith Focus **does NOT declare** ndroid.permission.INTERNET.
+## Local storage
 
-Because the Android operating system enforces permissions at the kernel and framework layer, an app without ndroid.permission.INTERNET is **cryptographically and physically blocked from making any network requests**:
-- No HTTP/HTTPS socket connections
-- No background DNS lookups
-- No telemetry pings
-- No analytics uploads
-- No crash-reporting packets
+- App Lock uses the installed app list to display launchable apps and exclude protected functions. Saved rules include the selected package, label, mode and time.
+- Preferences store the theme, session and habit settings, pledge, configured key hashes and PIN verification data. The PIN is stored as a salted hash.
+- The local SQLite event table stores the timestamp, package, category, confidence and rule ID. The Insights screen displays local summaries. It has no CSV export or reset buttons in this version.
+- The Preview build uses its own Android app storage. Removing the preview removes its local data.
 
-Even if malicious code were somehow introduced into a dependency, Android's SELinux policy prevents network packets from ever reaching the modem or Wi-Fi interface.
+## Battery settings
 
----
+The app can check Android’s battery optimization status and open the system settings list. You decide whether to grant or revoke an exemption.
 
-## 2. Accessibility Privacy Model
+## Updates
 
-Zenith Focus requires Android Accessibility features exclusively to evaluate the visible structure of third-party apps:
-
-### What Zenith Focus DOES Inspect:
-- Foreground package name (e.g. com.google.android.youtube)
-- View layout IDs (e.g. eel_recycler, clips_video_container)
-- Public action button labels (e.g. Remix, Use audio, Shorts)
-- Browser address-bar URLs to match against locally stored adult domain rules
-
-### What Zenith Focus NEVER Captures or Stores:
-- **No private messages or chats**
-- **No keystroke logging**
-- **No user passwords or PINs**
-- **No screenshots or screen recordings**
-- **No contacts, accounts, or emails**
-- **No location data or sensor inputs**
-
----
-
-## 3. Cryptographic Storage of Focus PIN
-
-When a user configures a focus unlock PIN:
-- The raw PIN is **never** saved to disk.
-- Zenith Focus generates a 16-byte cryptographically secure random salt using java.security.SecureRandom.
-- The PIN is hashed using PBKDF2WithHmacSHA256 across 10,000 iterations.
-- Verification uses constant-time comparison (slowEquals) to prevent side-channel timing attacks.
-
----
-
-## 4. Local Data Portability & Deletion
-
-All block statistics are stored locally in SQLite (zenith_focus.db). Users have 100% control:
-- **Export Data**: One-tap CSV export of all local block events directly to clipboard.
-- **Wipe Everything**: One-tap "Clear History" permanently deletes all recorded block records from SQLite.
+The manifest declares internet and network-state permissions. The GitHub Direct build can contact the configured update service to check versions and download updates. The preview and Play Store variants disable the self-updater. Feed detection and rule evaluation run locally.

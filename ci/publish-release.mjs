@@ -41,7 +41,7 @@ function computeSha256(filePath) {
 
 async function main() {
   const isDryRun = process.argv.includes('--dry-run');
-  const isRelease = process.argv.includes('--release') || !isDryRun;
+  if (!isDryRun && !process.argv.includes('--release')) throw new Error('Choose --release or --dry-run');
 
   console.log('🚀 Reel Narcotics Release & Update Packager');
   console.log('==========================================');
@@ -52,10 +52,7 @@ async function main() {
   console.log(`Version Code: ${versionInfo.versionCode}`);
 
   const candidatePaths = [
-    path.join(projectRoot, 'app', 'build', 'outputs', 'apk', 'githubDirect', 'release', 'app-githubDirect-release.apk'),
-    path.join(projectRoot, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'),
-    path.join(projectRoot, 'app', 'build', 'outputs', 'apk', 'githubDirect', 'release', 'app-githubDirect-release-unsigned.apk'),
-    path.join(projectRoot, 'app', 'build', 'outputs', 'apk', 'release', 'app-release-unsigned.apk')
+    path.join(projectRoot, 'app', 'build', 'outputs', 'apk', 'githubDirect', 'release', 'app-githubDirect-release.apk')
   ];
   const defaultApkPath = candidatePaths.find(p => fs.existsSync(p));
   if (!defaultApkPath) {
@@ -85,23 +82,16 @@ async function main() {
     `https://wrsps1etaszror9m.public.blob.vercel-storage.com`;
   const remoteApkUrl = `${publicBlobBaseUrl}/releases/${versionInfo.versionName}/${versionedApkName}`;
 
-  // Read release notes from Git log or environment if available
-  const releaseNotes = [
-    `Reel Narcotics Release v${versionInfo.versionName} (Build ${versionInfo.versionCode})`,
-    "Free DIY Physical Blocker: NFC Card tap / QR Code focus key (with 15m anti-impulse cooldown override)",
-    "Auto-Grayscale Monochrome Mode: sensory dopamine kill during Nuclear Mode via Android Daltonizer",
-    "Daily Focus Score (0–100) & Time Reclaimed: Opal-style positive reinforcement powered 100% offline",
-    "5-Second Mindful Breathing Pause: One Sec model breaking autopilot muscle-memory app opening",
-    "Intent & Time-Box Picker: Regain / ScreenZen stopping cues with subtle top progress indicator",
-    "Gentle Doomscroll Warning Intercept: velocity guard detecting infinite feed dopamine loops",
-    "Universal Anti-Tamper Shield: blocks OEM freezing, deep sleeping, date & time manipulation during Nuclear locks",
-    "Physical Bottom-Tab Click Shield: intercepts Shorts, Reels, and Spotlight navigation tabs with stealth styling",
-    "Universal Short-Form App Blocker: surgical ejection for TikTok, Moj, Josh, ShareChat, Chingari, Hipi, Roposo, MX TakaTak",
-    "Browser Short-Form URL Shield: blocks /shorts, /reels, and tiktok.com URLs on all browsers",
-    "Reboot & Clock-Jump Hardening: monotonic clock re-anchoring across reboots",
-    "Optional ADB God Mode (Device Owner): prevents uninstallation and settings bypass",
-    "Dual Distribution Flavors: Vercel/GitHub Direct OTA updates and Play Store compliance"
-  ];
+  const releaseNotes = fs.readFileSync(path.join(__dirname, 'release-notes.txt'), 'utf8')
+    .split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const repoName = process.env.GITHUB_REPOSITORY || 'Sachindrapandeyyy/REEL-NARCOTICS-APPLICATION';
+  const githubReleaseApkUrl = `https://github.com/${repoName}/releases/download/v${versionInfo.versionName}/${versionedApkName}`;
+  fs.writeFileSync(path.join(distDir, 'notes.md'), [
+    `Android • Build ${versionInfo.versionCode}`, '',
+    ...releaseNotes.map(note => '- ' + note), '',
+    `SHA-256: \`${apkSha256}\``, '',
+    '[Installation and setup](https://reel-narcotics.vercel.app/#install-guide)'
+  ].join('\n'));
 
   const updateManifest = {
     schemaVersion: 1,
@@ -113,6 +103,7 @@ async function main() {
     releaseDate: new Date().toISOString(),
     apk: {
       url: remoteApkUrl,
+      fallbackUrl: githubReleaseApkUrl,
       sizeBytes: apkSizeBytes,
       sha256: apkSha256
     },
@@ -135,9 +126,6 @@ async function main() {
     }
   }
 
-  const repoName = process.env.GITHUB_REPOSITORY || 'Sachindrapandeyyy/REEL-NARCOTICS-APPLICATION';
-  const githubReleaseApkUrl = `https://github.com/${repoName}/releases/download/v${versionInfo.versionName}/${versionedApkName}`;
-
   if (isDryRun) {
     console.log('\nℹ️ Dry run mode active (--dry-run). Skipping Vercel Blob upload.');
     console.log(`Release artifacts staged locally in: ${distDir}`);
@@ -145,6 +133,7 @@ async function main() {
     console.log('\n⚠️ BLOB_READ_WRITE_TOKEN is not configured or empty.');
     console.log('ℹ️ Skipping Vercel Blob upload. Release artifacts will be distributed via GitHub Releases.');
     updateManifest.apk.url = githubReleaseApkUrl;
+    delete updateManifest.apk.fallbackUrl;
     fs.writeFileSync(stagedUpdateJsonPath, JSON.stringify(updateManifest, null, 2), 'utf8');
   } else {
     console.log('\n📦 Uploading release artifacts to Vercel Blob store...');
@@ -182,6 +171,7 @@ async function main() {
         token: blobToken,
         addRandomSuffix: false,
         contentType: 'application/json',
+        allowOverwrite: true,
         cacheControlMaxAge: 60
       });
       console.log(`Updated latest manifest: ${latestJsonBlob.url}`);
@@ -191,6 +181,7 @@ async function main() {
       console.warn('\n⚠️ Warning: Vercel Blob upload encountered an error:', err.message);
       console.warn('ℹ️ Falling back to GitHub Releases for APK distribution.');
       updateManifest.apk.url = githubReleaseApkUrl;
+      delete updateManifest.apk.fallbackUrl;
       fs.writeFileSync(stagedUpdateJsonPath, JSON.stringify(updateManifest, null, 2), 'utf8');
     }
   }

@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class Capability {
     /** Core accessibility inspection & kick-out service (REQUIRED) */
     ACCESSIBILITY,
-    /** OS-level uninstall protection during active locks (RECOMMENDED/OPTIONAL) */
+    /** Legacy device administration status */
     DEVICE_ADMIN,
     /** Floating visual block card (OPTIONAL) */
     OVERLAY,
@@ -134,10 +134,6 @@ class PermissionOrchestrator(
         return Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
-    }
-
-    fun createDeviceAdminIntent(context: Context = appContext): Intent {
-        return ZenithDeviceAdminReceiver.createAddAdminIntent(context)
     }
 
     fun createOverlaySettingsIntent(context: Context = appContext): Intent {

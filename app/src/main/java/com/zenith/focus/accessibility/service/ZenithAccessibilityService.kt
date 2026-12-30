@@ -1,7 +1,6 @@
 package com.zenith.focus.accessibility.service
 
 import android.accessibilityservice.AccessibilityService
-import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -17,14 +16,16 @@ import com.zenith.focus.accessibility.analyzer.HierarchyTraverser
 import com.zenith.focus.accessibility.analyzer.ScreenContext
 import com.zenith.focus.accessibility.detector.DetectionEngine
 import com.zenith.focus.accessibility.detector.TamperDetectionEngine
+import com.zenith.focus.accessibility.detector.XosFreezerFlow
 import com.zenith.focus.accessibility.overlay.OverlayWindowManager
 import com.zenith.focus.data.nuclear.NuclearModeRepositoryImpl
 import com.zenith.focus.data.repository.AppLockRepositoryImpl
 import com.zenith.focus.data.repository.LockRepositoryImpl
 import com.zenith.focus.data.repository.SettingsRepositoryImpl
+import com.zenith.focus.domain.model.AppLockMode
+import com.zenith.focus.domain.model.LockedAppRule
 import com.zenith.focus.domain.model.BlockEvent
 import com.zenith.focus.domain.model.ContentCategory
-import com.zenith.focus.receiver.ZenithDeviceAdminReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,11 +49,14 @@ class ZenithAccessibilityService : AccessibilityService() {
 
     @Volatile private var lastEventTime = 0L
     @Volatile private var lastPackageName = ""
+    private var lastAppBlockAt = 0L
     @Volatile private var lastEjectTime = 0L
     @Volatile private var lastBlockedPkg = ""
     @Volatile private var consecutiveBlockCount = 0
     @Volatile private var lastBlockTimestamp = 0L
-    @Volatile private var lastTargetAppLongPressTime = 0L
+    @Volatile private var rulesLoaded = false
+    private val xosFreezer = XosFreezerFlow()
+    private val appLabel by lazy { applicationInfo.loadLabel(packageManager).toString() }
 
     private val lastHapticTime = AtomicLong(0L)
     private val lastToastTime = AtomicLong(0L)
@@ -62,6 +66,7 @@ class ZenithAccessibilityService : AccessibilityService() {
     private val screenOffReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                xosFreezer.reset()
                 if (::buttonShield.isInitialized) {
                     buttonShield.removeShield()
                 }
@@ -177,6 +182,7 @@ class ZenithAccessibilityService : AccessibilityService() {
             (app.container.lockRepository as? LockRepositoryImpl)?.ensureInitialized()
             (app.container.settingsRepository as? SettingsRepositoryImpl)?.ensureInitialized()
             (app.container.appLockRepository as? AppLockRepositoryImpl)?.ensureInitialized()
+            rulesLoaded = true
             val isNuclearActive = app.container.nuclearModeRepository.checkAndUpdateExpiration()
             app.container.lockRepository.refreshLockState()
             if (isNuclearActive && app.container.settingsRepository.protectionConfig.value.enableAutoGrayscale) {
@@ -196,6 +202,9 @@ class ZenithAccessibilityService : AccessibilityService() {
 
             val pkg = event.packageName?.toString() ?: return
             val lowerPkg = pkg.lowercase(Locale.US)
+            if (lowerPkg != "com.transsion.xoslauncher" && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                xosFreezer.reset()
+            }
             if (lowerPkg.isBlank() || lowerPkg == packageName.lowercase(Locale.US)) {
                 if (::buttonShield.isInitialized) {
                     buttonShield.removeShield()
@@ -215,121 +224,17 @@ class ZenithAccessibilityService : AccessibilityService() {
                 return
             }
 
-            val now = System.currentTimeMillis()
             val elapsed = SystemClock.elapsedRealtime()
-            eventSrc = runCatching { event.source }.getOrNull()
-
-            val eventText = run {
-                val sb = StringBuilder()
-                runCatching {
-                    event.text.forEach { t -> if (!t.isNullOrBlank()) sb.append(t).append(" ") }
-                }
-                runCatching {
-                    event.contentDescription?.let { d -> if (d.isNotBlank()) sb.append(d).append(" ") }
-                }
-                if (eventSrc != null) {
-                    runCatching { eventSrc.text?.let { if (!it.isNullOrBlank()) sb.append(it).append(" ") } }
-                    runCatching { eventSrc.contentDescription?.let { if (it.isNotBlank()) sb.append(it).append(" ") } }
-                }
-                sb.toString().lowercase(Locale.US)
-            }
 
             val app = runCatching { ZenithApplication.instance }.getOrNull()
             val nowTime = System.currentTimeMillis()
             val isNuclear = app?.container?.nuclearModeRepository?.session?.value?.isCurrentlyActive(nowTime, elapsed) == true
             val isLockActive = app?.container?.lockRepository?.lockState?.value?.isCurrentlyActive(nowTime) == true
 
-            // 1. LAYER 1: Prevent Long-Press / Dragging / Context Menus on Reel Narcotics
-            if (event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
-                val srcChildCount = runCatching { eventSrc?.childCount ?: 0 }.getOrDefault(0)
-                val mentionsTarget = if (srcChildCount <= 3) {
-                    TamperDetectionEngine.mentionsTargetApp(eventText) || run {
-                        if (eventSrc != null) {
-                            val sText = runCatching { eventSrc.text?.toString() }.getOrNull() ?: ""
-                            val sDesc = runCatching { eventSrc.contentDescription?.toString() }.getOrNull() ?: ""
-                            TamperDetectionEngine.mentionsTargetApp(sText) || TamperDetectionEngine.mentionsTargetApp(sDesc)
-                        } else false
-                    }
-                } else {
-                    false
-                }
-
-                if (mentionsTarget) {
-                    lastTargetAppLongPressTime = now
-                    if (isNuclear || isLockActive) {
-                        if (canRunTamperAction(elapsed)) {
-                            dismissTamperScreen(lowerPkg)
-                            triggerHapticAlert()
-                            val msg = if (isNuclear) {
-                                "🔒 NUCLEAR LOCK ACTIVE: Reel Narcotics cannot be dragged, frozen, or modified!"
-                            } else {
-                                "🔒 FOCUS LOCK ACTIVE: Reel Narcotics cannot be modified or frozen."
-                            }
-                            showThrottledToast(msg, Toast.LENGTH_LONG)
-                        }
-                        return
-                    }
-                }
-            }
-
-            // 2. LAYER 2: In Nuclear Mode or Focus Lock, completely block opening ANY Freezer UI or Folder
-            if (isNuclear || isLockActive) {
-                val isFreezerAttempt = TamperDetectionEngine.isFreezerActionOrFolder(lowerPkg, event, eventText)
-                if (isFreezerAttempt) {
-                    if (canRunTamperAction(elapsed)) {
-                        dismissTamperScreen(lowerPkg)
-                        triggerHapticAlert()
-                        val msg = if (isNuclear) {
-                            "🔒 NUCLEAR LOCK ACTIVE: Freezer is completely blocked during Nuclear Focus!"
-                        } else {
-                            "🔒 FOCUS LOCK ACTIVE: Freezer is disabled during active focus sessions."
-                        }
-                        showThrottledToast(msg, Toast.LENGTH_LONG)
-                        serviceScope.launch {
-                            app?.container?.statisticsRepository?.recordBlockEvent(
-                                BlockEvent(
-                                    timestamp = nowTime,
-                                    packageName = lowerPkg,
-                                    category = ContentCategory.SYSTEM_TAMPER,
-                                    confidence = 1.0f,
-                                    ruleId = "nuclear_freezer_block"
-                                )
-                            )
-                        }
-                    }
-                    return
-                }
-            }
-
-            // 3. LAYER 3: FAST-PATH ANTI-FREEZER & TAMPER SHIELD:
-            // If user clicks on Reel Narcotics inside a Freezer app, or clicks "Freeze" / "To Freezer" in a menu,
-            // instantly dismiss without feedback loops!
-            if (TamperDetectionEngine.isDirectFreezerTamper(lowerPkg, event, eventText, lastTargetAppLongPressTime, now)) {
-                if (canRunTamperAction(elapsed)) {
-                    dismissTamperScreen(lowerPkg)
-                    triggerHapticAlert()
-                    showThrottledToast("🔒 Reel Narcotics cannot be added to Freezer or frozen.", Toast.LENGTH_SHORT)
-                    serviceScope.launch {
-                        val appInstance = runCatching { ZenithApplication.instance }.getOrNull()
-                        appInstance?.container?.statisticsRepository?.recordBlockEvent(
-                            BlockEvent(
-                                timestamp = now,
-                                packageName = lowerPkg,
-                                category = ContentCategory.SYSTEM_TAMPER,
-                                confidence = 1.0f,
-                                ruleId = "fast_path_freezer_tamper"
-                            )
-                        )
-                    }
-                }
-                return
-            }
-
-            // 3. LAYER 3: PSYCHOLOGICAL ARMOR ENGINES (DOOMSCROLL, TIME-BOX & MINDFUL PAUSE)
             if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED && app != null) {
                 val protectionConfig = app.container.settingsRepository.protectionConfig.value
                 val mindfulMgr = app.container.mindfulPauseManager
-                val isAppLocked = app.container.appLockRepository.appLockConfig.value.isPackageLocked(lowerPkg, isNuclear)
+                val isAppLocked = app.container.appLockRepository.appLockConfig.value.isPackageLocked(lowerPkg, isNuclear, isLockActive)
                 if (!isAppLocked && protectionConfig.enableDoomscrollGuard && mindfulMgr.isMonitoredPackage(lowerPkg)) {
                     if (app.container.doomscrollDetector.onScroll(lowerPkg)) {
                         triggerHapticAlert()
@@ -396,7 +301,7 @@ class ZenithAccessibilityService : AccessibilityService() {
 
                 mindfulMgr.onForegroundPackageChanged(lowerPkg)
 
-                val isLockedByAppLock = app.container.appLockRepository.appLockConfig.value.isPackageLocked(lowerPkg, isNuclear)
+                val isLockedByAppLock = app.container.appLockRepository.appLockConfig.value.isPackageLocked(lowerPkg, isNuclear, isLockActive)
                 val isLauncher = TamperDetectionEngine.isLauncherPackage(lowerPkg)
                 val isEssential = isEssentialUtility(lowerPkg)
                 val isOurApp = lowerPkg == packageName.lowercase(Locale.US)
@@ -415,98 +320,21 @@ class ZenithAccessibilityService : AccessibilityService() {
                 }
             }
 
-            // FAST-PATH APP LOCK SHIELD:
-            // If this package is locked in App Lock, instantly eject it to Home Screen without waiting for heavy hierarchy inspection!
-            if (app != null) {
-                val appLockConfig = app.container.appLockRepository.appLockConfig.value
-
-                if (appLockConfig.isPackageLocked(lowerPkg, isNuclear)) {
-                    val rule = appLockConfig.getRule(lowerPkg)
-                    val isPermanent = rule?.lockMode == com.zenith.focus.domain.model.AppLockMode.PERMANENT
-                    val appTitle = rule?.appName ?: lowerPkg
-
-                    if (::buttonShield.isInitialized) {
-                        buttonShield.removeShield()
-                    }
-                    if (::timeBoxProgressShield.isInitialized) {
-                        timeBoxProgressShield.remove()
-                    }
-
-                    // 1. Instant global eject to Home Screen (atomic cooldown prevents burst storms)
-                    ejectToHomeScreen()
-
-                    // 2. Physical haptic alert (debounced to 1.5s)
-                    triggerHapticAlert()
-
-                    // 3. User toast & statistics with debounce
-                    if (nowTime - lastEjectTime >= EJECT_COOLDOWN_MS) {
-                        lastEjectTime = nowTime
-                        val toastMsg = if (isPermanent) {
-                            "🔒 PERMANENT LOCK: $appTitle is locked 24/7."
-                        } else {
-                            "☢️ NUCLEAR LOCK: $appTitle is locked during your active Nuclear session!"
-                        }
-                        showThrottledToast(toastMsg, Toast.LENGTH_SHORT)
-
-                        serviceScope.launch {
-                            app.container.statisticsRepository.recordBlockEvent(
-                                BlockEvent(
-                                    timestamp = nowTime,
-                                    packageName = lowerPkg,
-                                    category = ContentCategory.APP_LOCK,
-                                    confidence = 1.0f,
-                                    ruleId = if (isPermanent) "app_lock_permanent" else "app_lock_nuclear"
-                                )
-                            )
-                        }
-                    }
-                    return
-                }
+            val rules = app?.container?.appLockRepository?.appLockConfig?.value
+            if (rules?.isPackageLocked(lowerPkg, isNuclear, isLockActive) == true) {
+                val rule = rules.getRule(lowerPkg) ?: return
+                blockSelectedApp(rule, isNuclear, nowTime)
+                return
             }
 
-            // FAST-PATH BROWSER ADULT SHIELD:
-            // If an explicit adult search or domain is present directly in the event text or description for a browser,
-            // instantly eject to Home Screen without waiting for DOM hierarchy traversal!
-            if (com.zenith.focus.accessibility.detector.BrowserUrlDetector.isBrowserPackage(lowerPkg)) {
-                val appInstance = runCatching { ZenithApplication.instance }.getOrNull()
-                if (appInstance != null) {
-                    val protectionConfig = appInstance.container.settingsRepository.protectionConfig.value
-                    val isAdultProtectionEnabled = protectionConfig.blockAdultWebsites || protectionConfig.blockAdultKeywords
-                    if (isAdultProtectionEnabled) {
-                        val eventHasAdultText = run {
-                            val texts = mutableListOf<String>()
-                            runCatching {
-                                event.text.forEach { t -> if (!t.isNullOrBlank()) texts.add(t.toString()) }
-                            }
-                            runCatching {
-                                event.contentDescription?.let { d -> if (d.isNotBlank()) texts.add(d.toString()) }
-                            }
-                            texts.any { t -> com.zenith.focus.accessibility.detector.BrowserUrlDetector.hasExplicitAdultContent(t) }
-                        }
-
-                        if (eventHasAdultText) {
-                            ejectToHomeScreen()
-                            triggerHapticAlert()
-                            val currentMs = System.currentTimeMillis()
-                            if (currentMs - lastEjectTime >= 500L) {
-                                lastEjectTime = currentMs
-                                showThrottledToast("🛡️ Explicit content blocked. Exiting to Home.", Toast.LENGTH_SHORT)
-                                serviceScope.launch {
-                                    appInstance.container.statisticsRepository.recordBlockEvent(
-                                        BlockEvent(
-                                            timestamp = currentMs,
-                                            packageName = lowerPkg,
-                                            category = ContentCategory.ADULT_WEBSITE,
-                                            confidence = 1.0f,
-                                            ruleId = "adult_fast_event_match"
-                                        )
-                                    )
-                                }
-                            }
-                            return
-                        }
-                    }
-                }
+            // Whole-app rules, scroll warnings and time boxes above only need the
+            // event package. Avoid retrieving any window trees when shields are idle.
+            if (rulesLoaded && !isNuclear && !isLockActive &&
+                app?.container?.settingsRepository?.habitConfig?.value?.isBedtimeActive(nowTime) == false
+            ) {
+                xosFreezer.reset()
+                if (::buttonShield.isInitialized) buttonShield.removeShield()
+                return
             }
 
             // Launcher & Essential Utility performance & safety guard:
@@ -518,42 +346,45 @@ class ZenithAccessibilityService : AccessibilityService() {
                 }
                 return
             }
-            if (isLauncherPkg && !isNuclear && !isLockActive) {
-                val recentLongPress = (now - lastTargetAppLongPressTime) < 10000L
-                val className = event.className?.toString()?.lowercase(Locale.US) ?: ""
-                val isFreezerCandidate = TamperDetectionEngine.isFreezerPackage(lowerPkg) ||
-                        TamperDetectionEngine.isFreezeActionText(eventText) ||
-                        className.contains("freezer") ||
-                        className.contains("neofreezer") ||
-                        className.contains("selectapps") ||
-                        className.contains("addapps") ||
-                        className.contains("shortcutview") ||
-                        className.contains("shortcutmenu") ||
-                        className.contains("popup") ||
-                        (className.contains("folder") && !className.contains("icon") && !className.contains("workspace"))
-
-                if (!recentLongPress && !isFreezerCandidate) {
-                    return
-                }
+            if (isLauncherPkg && ((!isNuclear && !isLockActive) ||
+                    app?.container?.settingsRepository?.protectionConfig?.value?.protectFromFreezer == false)) {
+                xosFreezer.reset()
+                if (::buttonShield.isInitialized) buttonShield.removeShield()
+                return
             }
 
             // Debounce rapid non-window-state events within 60ms
-            if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-                if (pkg == lastPackageName && now - lastEventTime < FAST_DEBOUNCE_MS) {
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+                event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+                if (pkg == lastPackageName && elapsed - lastEventTime < FAST_DEBOUNCE_MS) {
                     return
                 }
             }
 
-            lastEventTime = now
+            lastEventTime = elapsed
             lastPackageName = pkg
 
             activeWindowRoot = runCatching { rootInActiveWindow }.getOrNull()
+            if (activeWindowRoot == null) eventSrc = runCatching { event.source }.getOrNull()
             val rootNode = activeWindowRoot ?: eventSrc
             val screenContext = try {
-                HierarchyTraverser.inspect(rootNode)
+                val inspected = HierarchyTraverser.inspect(rootNode)
+                // Window events often have the real activity name while the root is a FrameLayout.
+                val activity = event.className?.toString()
+                if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+                    !activity.isNullOrBlank() && inspected.packageName.equals(pkg, ignoreCase = true)
+                ) inspected.copy(classNames = inspected.classNames + activity) else inspected
             } catch (t: Throwable) {
                 android.util.Log.w("ZenithAccessibility", "Hierarchy inspection error: ${t.message}")
                 ScreenContext(packageName = pkg)
+            }
+
+            val fromXosFreezer = if ((isLockActive || isNuclear) &&
+                app?.container?.settingsRepository?.protectionConfig?.value?.protectFromFreezer == true) {
+                xosFreezer.observe(screenContext, elapsed)
+            } else {
+                xosFreezer.reset()
+                false
             }
 
             val extraWindowContexts = mutableListOf<Pair<String, ScreenContext>>()
@@ -595,10 +426,10 @@ class ZenithAccessibilityService : AccessibilityService() {
             serviceScope.launch {
                 processMutex.withLock {
                     try {
-                        val interrupted = processScreenContext(pkg, screenContext)
+                        val interrupted = processScreenContext(pkg, screenContext, fromXosFreezer = fromXosFreezer)
                         if (!interrupted) {
                             for ((winPkg, winContext) in extraWindowContexts) {
-                                if (processScreenContext(winPkg, winContext)) break
+                                if (processScreenContext(winPkg, winContext, foreground = false)) break
                             }
                         }
                     } catch (t: Throwable) {
@@ -624,7 +455,9 @@ class ZenithAccessibilityService : AccessibilityService() {
 
     private suspend fun processScreenContext(
         pkg: String,
-        screenContext: ScreenContext
+        screenContext: ScreenContext,
+        foreground: Boolean = true,
+        fromXosFreezer: Boolean = false
     ): Boolean {
         val app = runCatching { ZenithApplication.instance }.getOrNull() ?: return false
         val nuclearRepo = app.container.nuclearModeRepository
@@ -658,97 +491,63 @@ class ZenithAccessibilityService : AccessibilityService() {
             }
         }
 
-        // --- ANTI-UNINSTALL & ANTI-TAMPER SHIELD ---
-        // Freezer & Deep Sleep protection is active when genuinely inside a Freezer screen/action.
-        // Settings uninstall/force stop/device admin/accessibility are guarded during active nuclear or focus sessions.
-        val isFreezerScreen = TamperDetectionEngine.isFreezerScreenContext(effectiveContext)
-        val isNuclearFreezerBlock = (isNuclear || isLockActive) && isFreezerScreen
-        val tamperResult = TamperDetectionEngine.evaluate(effectiveContext, isNuclear)
-        val isFreezerAttempt = isNuclearFreezerBlock || tamperResult.isFreezerTamper
-        val shouldBlockTamper = isNuclearFreezerBlock || (tamperResult.isTamperAttempt && (isFreezerAttempt || isNuclear || isLockActive))
-
-        if (shouldBlockTamper) {
-            android.util.Log.e("ZENITH_TAMPER", "Tamper triggered! reason=${tamperResult.reason}, isNuclearFreezer=$isNuclearFreezerBlock, isFreezerAttempt=$isFreezerAttempt, pkg=$targetPkg")
-            if (!canRunTamperAction(elapsed)) {
-                return true
+        val intervention = if (foreground) {
+            TamperDetectionEngine.sessionIntervention(
+                effectiveContext, isLockActive, isNuclear, settingsRepo.protectionConfig.value.protectFromFreezer,
+                appLabel, packageName, fromXosFreezer
+            )
+        } else null
+        if (intervention != null) {
+            // Do not act on a stale queued window or on a session that has already ended.
+            val dismissed = withContext(Dispatchers.Main) {
+                val root = runCatching { rootInActiveWindow }.getOrNull() ?: return@withContext false
+                try {
+                    if (!root.packageName?.toString().equals(targetPkg, true) ||
+                        (!lockRepo.lockState.value.isCurrentlyActive() && !nuclearRepo.session.value.isCurrentlyActive()) ||
+                        (intervention.isFreezerTamper && !settingsRepo.protectionConfig.value.protectFromFreezer)
+                    ) return@withContext false
+                    if (intervention.isFreezerTamper) {
+                        val current = HierarchyTraverser.inspect(root)
+                        val stillInPicker = fromXosFreezer &&
+                            xosFreezer.observe(current, SystemClock.elapsedRealtime())
+                        if (fromXosFreezer && !stillInPicker) return@withContext false
+                        val confirmed = TamperDetectionEngine.sessionIntervention(
+                            current, isLockActive, isNuclear, true, appLabel, packageName, stillInPicker
+                        )
+                        if (confirmed?.isFreezerTamper != true) return@withContext false
+                    }
+                    canRunTamperAction() && performGlobalAction(GLOBAL_ACTION_BACK)
+                } finally {
+                    @Suppress("DEPRECATION")
+                    if (Build.VERSION.SDK_INT < 33) root.recycle()
+                }
             }
-            lastEjectTime = now
-
-            // 1. Safe exit (BACK only if already inside launcher; BACK+HOME+HomeIntent for Settings/Freezer apps)
-            dismissTamperScreen(targetPkg)
-
-            // 2. Physical haptic alert (debounced to 1.5s)
+            if (!dismissed) return true
             triggerHapticAlert()
-
-            // 3. Throttled user feedback toast
-            val toastMessage = if (isNuclear && (isNuclearFreezerBlock || isFreezerAttempt)) {
-                "🔒 NUCLEAR LOCK ACTIVE: Freezer is completely blocked during Nuclear Focus!"
-            } else if (isFreezerAttempt) {
-                "🔒 Reel Narcotics cannot be added to Freezer or put to sleep."
-            } else if (isNuclear) {
-                "🔒 NUCLEAR FOCUS IS ON: Reel Narcotics cannot be frozen, modified, or turned off until your session expires!"
-            } else {
-                "🔒 FOCUS LOCK ACTIVE: Reel Narcotics cannot be frozen, modified, or removed during your focus session."
-            }
-            showThrottledToast(toastMessage, Toast.LENGTH_LONG)
-
+            showThrottledToast(
+                if (intervention.isFreezerTamper) "Freeze menu closed during your session. Change this in Settings."
+                else "Focus session active."
+            )
             statsRepo.recordBlockEvent(
                 BlockEvent(
                     timestamp = now,
                     packageName = targetPkg,
                     category = ContentCategory.SYSTEM_TAMPER,
                     confidence = 1.0f,
-                    ruleId = if (isFreezerAttempt) "tamper_freezer_intercepted" else "tamper_protection"
+                    ruleId = if (intervention.isFreezerTamper) "tamper_freezer_intercepted" else "tamper_protection"
                 )
             )
             return true
         }
 
-        // Launchers and essential utilities (calculators/clocks) don't have reels, shorts, or adult websites.
-        // Once tamper/freezer check has passed, safely skip further processing.
-        if (TamperDetectionEngine.isLauncherPackage(targetPkg) || isEssentialUtility(targetPkg)) {
-            return false
-        }
-
-        // --- APP LOCK & BLOCKER SHIELD ENFORCEMENT ---
-        val appLockConfig = appLockRepo.appLockConfig.value
-
-        if (appLockConfig.isPackageLocked(targetPkg, isNuclear)) {
-            val rule = appLockConfig.getRule(targetPkg)
-            val isPermanent = rule?.lockMode == com.zenith.focus.domain.model.AppLockMode.PERMANENT
-            val appTitle = rule?.appName ?: targetPkg
-
-            if (::buttonShield.isInitialized) {
-                buttonShield.removeShield()
-            }
-            if (::timeBoxProgressShield.isInitialized) {
-                timeBoxProgressShield.remove()
-            }
-
-            ejectToHomeScreen()
-            triggerHapticAlert()
-
-            if (now - lastEjectTime >= EJECT_COOLDOWN_MS) {
-                lastEjectTime = now
-                val toastMessage = if (isPermanent) {
-                    "🔒 PERMANENT LOCK: $appTitle is locked 24/7."
-                } else {
-                    "☢️ NUCLEAR LOCK: $appTitle is locked during your active Nuclear session!"
-                }
-                showThrottledToast(toastMessage, Toast.LENGTH_SHORT)
-
-                statsRepo.recordBlockEvent(
-                    BlockEvent(
-                        timestamp = now,
-                        packageName = targetPkg,
-                        category = ContentCategory.APP_LOCK,
-                        confidence = 1.0f,
-                        ruleId = if (isPermanent) "app_lock_permanent" else "app_lock_nuclear"
-                    )
-                )
-            }
+        // An explicit whole-app rule takes priority over the automatic feed-scanning skip list.
+        val rules = appLockRepo.appLockConfig.value
+        if (rules.isPackageLocked(targetPkg, isNuclear, isLockActive)) {
+            val rule = rules.getRule(targetPkg) ?: return false
+            withContext(Dispatchers.Main) { blockSelectedApp(rule, isNuclear, now) }
             return true
         }
+        if (TamperDetectionEngine.isLauncherPackage(targetPkg) || isEssentialUtility(targetPkg)) return false
 
         val config = settingsRepo.protectionConfig.value
         val habitConfig = settingsRepo.habitConfig.value
@@ -786,7 +585,6 @@ class ZenithAccessibilityService : AccessibilityService() {
         }
 
         val result = detectionEngine.evaluate(effectiveContext, effectiveProtectionConfig)
-        android.util.Log.d("ZENITH_EVAL", "pkg=$targetPkg, blocked=${result.isBlocked}, reason=${result.reason}")
 
         if (result.isBlocked) {
 
@@ -808,19 +606,19 @@ class ZenithAccessibilityService : AccessibilityService() {
                                   result.category == ContentCategory.ADULT_KEYWORD
 
             // Adult content blocks must never be delayed or dropped by the surgical reel cooldown
-            if (!isAdultCategory && now - lastEjectTime < EJECT_COOLDOWN_MS) {
+            if (!isAdultCategory && elapsed - lastEjectTime < EJECT_COOLDOWN_MS) {
                 return false
             }
-            lastEjectTime = now
+            lastEjectTime = elapsed
 
             val isDedicatedTab = result.reason.contains("tab actively selected", ignoreCase = true)
 
-            if (targetPkg == lastBlockedPkg && now - lastBlockTimestamp in 750L..3500L) {
+            if (targetPkg == lastBlockedPkg && elapsed - lastBlockTimestamp in 750L..3500L) {
                 consecutiveBlockCount++
             } else {
                 consecutiveBlockCount = 1
             }
-            lastBlockTimestamp = now
+            lastBlockTimestamp = elapsed
             lastBlockedPkg = targetPkg
 
             // 1. PHYSICAL HAPTIC ALERT (debounced)
@@ -876,20 +674,41 @@ class ZenithAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun blockSelectedApp(rule: LockedAppRule, nuclear: Boolean, timestamp: Long) {
+        if (::buttonShield.isInitialized) buttonShield.removeShield()
+        if (::timeBoxProgressShield.isInitialized) timeBoxProgressShield.remove()
+        ejectToHomeScreen()
+        triggerHapticAlert()
+        val elapsed = SystemClock.elapsedRealtime()
+        if (lastAppBlockAt > 0 && elapsed - lastAppBlockAt < EJECT_COOLDOWN_MS) return
+        lastAppBlockAt = elapsed
+        val mode = when {
+            nuclear -> AppLockMode.NUCLEAR_ONLY
+            rule.lockMode == AppLockMode.FOCUS -> AppLockMode.FOCUS
+            else -> AppLockMode.PERMANENT
+        }
+        showThrottledToast("${rule.appName} is blocked · ${mode.displayName}")
+        serviceScope.launch {
+            ZenithApplication.instance.container.statisticsRepository.recordBlockEvent(
+                BlockEvent(
+                    timestamp = timestamp, packageName = rule.packageName,
+                    category = ContentCategory.APP_LOCK, confidence = 1.0f,
+                    ruleId = when (mode) {
+                        AppLockMode.NUCLEAR_ONLY -> "app_lock_nuclear"
+                        AppLockMode.FOCUS -> "app_lock_focus"
+                        else -> "app_lock_permanent"
+                    }
+                )
+            )
+        }
+    }
+
     private fun canRunTamperAction(elapsedNow: Long = SystemClock.elapsedRealtime()): Boolean {
         val prev = lastTamperActionTime.get()
         if (prev > 0L && elapsedNow - prev < TAMPER_ACTION_COOLDOWN_MS) {
             return false
         }
         return lastTamperActionTime.compareAndSet(prev, elapsedNow)
-    }
-
-    private fun dismissTamperScreen(targetPkg: String) {
-        if (TamperDetectionEngine.isLauncherPackage(targetPkg)) {
-            runCatching { performGlobalAction(GLOBAL_ACTION_BACK) }
-        } else {
-            ejectToHomeScreen()
-        }
     }
 
     private fun showThrottledToast(message: String, duration: Int = Toast.LENGTH_SHORT) {
@@ -965,6 +784,7 @@ class ZenithAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+        xosFreezer.reset()
         if (::overlayWindowManager.isInitialized) {
             overlayWindowManager.dismissOverlay()
         }

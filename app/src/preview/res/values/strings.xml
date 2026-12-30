@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Reel Narcotics Preview</string>
+    <string name="accessibility_service_label">Reel Narcotics Preview Shield</string>
+    <string name="device_admin_label">Reel Narcotics Preview Protection</string>
+</resources>

@@ -243,51 +243,26 @@ object OemNavigationManager {
         }
     }
 
-    /**
-     * Requests the user to whitelist Reel Narcotics from OS battery killing.
-     */
-    fun requestIgnoreBatteryOptimization(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:${context.packageName}")
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                context.startActivity(intent)
-                return true
-            } catch (_: Exception) {
-                return openBatteryOptimization(context)
-            }
-        }
-        return false
+    fun openBackgroundSettings(context: Context, brand: DeviceBrand): Boolean = when (brand) {
+        DeviceBrand.GENERIC -> openBatteryOptimization(context)
+        DeviceBrand.SAMSUNG -> openAppInfo(context)
+        else -> openOemAutostart(context)
     }
 
-    /**
-     * Opens Battery Optimization / Unrestricted background execution settings.
-     */
+    // Open the system list so the user can review or change either setting.
+    // This works without a direct-exemption request on both distributions.
     fun openBatteryOptimization(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:${context.packageName}")
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                context.startActivity(intent)
-                return true
-            } catch (_: Exception) {
-                try {
-                    val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                    }
-                    context.startActivity(fallback)
-                    return true
-                } catch (_: Exception) {
-                    // Fallback to App Info
-                }
-            }
+        return try {
+            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            true
+        } catch (_: Exception) {
+            openAppInfo(context)
         }
-        return openAppInfo(context)
     }
+
+    fun requestIgnoreBatteryOptimization(context: Context): Boolean = openBatteryOptimization(context)
 
     /**
      * Returns tailored step-by-step guidance for the detected phone manufacturer.
@@ -327,8 +302,8 @@ object OemNavigationManager {
                 step2Title = "2. Unlock Restricted Settings in App Info",
                 step2Desc = "Tap 'Open App Info' below -> Tap 3-dots (⋮) at top-right -> Select 'Allow restricted settings' (Android 13/14).",
                 step3Title = "3. Prevent One UI Deep Sleep",
-                step3Desc = "Return to Installed apps -> Turn Shield ON. Then tap 'Battery' in App Info -> Select 'Unrestricted' so Samsung never kills the shield.",
-                step3ButtonLabel = "DISABLE BATTERY SLEEP ➔",
+                step3Desc = "Return to Installed apps -> Turn Shield ON. Then tap 'Battery' in App Info -> Select 'Unrestricted' if sessions stop early. This can increase battery use.",
+                step3ButtonLabel = "REVIEW APP BATTERY ➔",
                 deviceAdminHint = "💡 One UI Security: Tap 'Activate' to lock Reel Narcotics against uninstallation during focus commitments."
             )
             DeviceBrand.TRANSSION -> OemGuidance(
@@ -336,9 +311,9 @@ object OemNavigationManager {
                 step1Title = "1. Enable Reel Narcotics Shield",
                 step1Desc = "Tap 'Open Accessibility' below -> Tap 'Downloaded apps' -> Tap 'Reel Narcotics Shield' -> Toggle the switch ON -> Tap 'Allow'. (Infinix XOS does not use 3-dots in App Info).",
                 step2Title = "2. Special App Access (If Prompted)",
-                step2Desc = "If XOS displays restricted access, open Settings -> App management -> Special app access -> All files / accessibility -> Allow Reel Narcotics.",
+                step2Desc = "If Android restricts Accessibility, open App info and look for Allow restricted settings. Options vary by XOS version.",
                 step3Title = "3. Enable Phone Master Auto-Start",
-                step3Desc = "Open Phone Master app -> Auto-start management -> Turn Reel Narcotics ON so XOS never suspends the shield in background.",
+                step3Desc = "Open Phone Master app -> Auto-start management -> Turn Reel Narcotics ON if XOS stops your sessions. This can increase battery use.",
                 step3ButtonLabel = "OPEN PHONE MASTER AUTOSTART ➔",
                 deviceAdminHint = "💡 Infinix XOS Security: Tap 'Activate' on the system prompt."
             )
@@ -359,9 +334,9 @@ object OemNavigationManager {
                 step1Desc = "Tap 'Open Accessibility' below -> Find 'Reel Narcotics Shield' -> Try to turn ON -> Tap 'OK' if Restricted setting appears.",
                 step2Title = "2. Unlock Restricted Settings (Android 13+)",
                 step2Desc = "Tap 'Open App Info' below -> Tap 3-dots (⋮) at top-right -> Select 'Allow restricted settings' -> Confirm with PIN.",
-                step3Title = "3. Turn ON Shield & Disable Battery Optimization",
-                step3Desc = "Return to Accessibility -> Turn Reel Narcotics ON. Then allow Unrestricted battery usage below.",
-                step3ButtonLabel = "DISABLE BATTERY OPTIMIZATION ➔",
+                step3Title = "3. Review battery optimization",
+                step3Desc = "If sessions stop early, choose All apps and find Reel Narcotics. Turning off optimization can increase battery use.",
+                step3ButtonLabel = "OPEN BATTERY SETTINGS ➔",
                 deviceAdminHint = "💡 Tap 'Activate' on the Android system prompt."
             )
         }

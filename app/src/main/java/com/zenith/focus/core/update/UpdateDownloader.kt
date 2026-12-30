@@ -68,6 +68,9 @@ class UpdateDownloader(
                 }
                 downloadedSuccessfully = true
                 break
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                tempFile.delete()
+                throw e
             } catch (e: Exception) {
                 if (tempFile.exists()) tempFile.delete()
                 lastException = e
@@ -155,7 +158,10 @@ class UpdateDownloader(
 
                     while (input.read(buffer).also { read = it } != -1) {
                         if (!coroutineContext.isActive) {
-                            throw UpdateException.NetworkException("Download cancelled")
+                            throw kotlinx.coroutines.CancellationException("Download cancelled")
+                        }
+                        if (bytesDownloaded + read > expectedSize) {
+                            throw UpdateException.NetworkException("APK exceeds advertised size")
                         }
                         output.write(buffer, 0, read)
                         bytesDownloaded += read

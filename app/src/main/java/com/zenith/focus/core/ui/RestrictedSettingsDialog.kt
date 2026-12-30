@@ -205,7 +205,7 @@ fun RestrictedSettingsGuideDialog(
                     OutlinedButton(
                         onClick = {
                             onDismiss()
-                            OemNavigationManager.openOemAutostart(context)
+                            OemNavigationManager.openBackgroundSettings(context, guidance.brand)
                         },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier

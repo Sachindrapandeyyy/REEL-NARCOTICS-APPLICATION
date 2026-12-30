@@ -119,7 +119,7 @@ class NuclearModeRepositoryImpl(
         ensureInitialized()
         val current = _session.value
         // If already active, NEVER allow re-arming or mutating
-        if (current.status == NuclearSessionStatus.ACTIVE) return
+        if (current.status == NuclearSessionStatus.ACTIVE || durationMillis <= 0L) return
 
         val armed = NuclearSession(
             id = UUID.randomUUID().toString(),
@@ -218,7 +218,9 @@ class NuclearModeRepositoryImpl(
     override suspend fun extendActiveSession(additionalMillis: Long): Boolean {
         ensureInitialized()
         val current = _session.value
-        if (current.status != NuclearSessionStatus.ACTIVE || additionalMillis <= 0) {
+        if (!current.isCurrentlyActive() || additionalMillis <= 0 ||
+            additionalMillis > Long.MAX_VALUE - current.endTimeMillis ||
+            additionalMillis > Long.MAX_VALUE - current.durationMillis) {
             return false
         }
 

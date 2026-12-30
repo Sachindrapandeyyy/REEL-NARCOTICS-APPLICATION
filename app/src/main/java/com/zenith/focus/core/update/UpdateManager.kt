@@ -1,14 +1,16 @@
 package com.zenith.focus.core.update
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -25,6 +27,20 @@ class UpdateManager(
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     private var activeJob: Job? = null
+    private var installing: UpdateState.ReadyToInstall? = null
+    private var lastAttempt = 0L
+
+    // Returning from Android settings must preserve a verified download. A cancelled
+    // installer returns to the Install button without downloading the APK again.
+    fun onForeground() {
+        if (_state.value is UpdateState.Installing) {
+            _state.value = installing ?: UpdateState.Idle
+            installing = null
+            return
+        }
+        if (!AutoUpdatePolicy.canCheck(_state.value) || activeJob?.isActive == true) return
+        checkForUpdates(automatic = true)
+    }
 
     val currentVersionCode: Int by lazy {
         try {
@@ -55,19 +71,31 @@ class UpdateManager(
         currentVersionName = currentVersionName
     )
 
-    fun checkForUpdates(manifestUrl: String = UpdateConfig.DEFAULT_MANIFEST_URL) {
+    fun checkForUpdates(manifestUrl: String = UpdateConfig.DEFAULT_MANIFEST_URL, automatic: Boolean = false) {
         if (_state.value is UpdateState.Checking ||
             _state.value is UpdateState.Downloading ||
-            _state.value is UpdateState.Verifying
+            _state.value is UpdateState.Verifying ||
+            _state.value is UpdateState.ReadyToInstall ||
+            _state.value is UpdateState.Installing
         ) {
             return
         }
 
         activeJob?.cancel()
         activeJob = scope.launch {
+            if (automatic) {
+                val lastSuccess = repository.getLastCheckedTime()
+                coroutineContext.ensureActive()
+                if (!AutoUpdatePolicy.canCheck(_state.value) ||
+                    !AutoUpdatePolicy.isDue(System.currentTimeMillis(), lastSuccess, lastAttempt)) return@launch
+            }
+            lastAttempt = System.currentTimeMillis()
             _state.value = UpdateState.Checking
             val result = repository.fetchLatestManifest(manifestUrl)
 
+            coroutineContext.ensureActive()
+            val failure = result.exceptionOrNull()
+            if (failure is CancellationException) throw failure
             result.fold(
                 onSuccess = { manifest ->
                     when (val check = checker.evaluate(manifest)) {
@@ -84,16 +112,19 @@ class UpdateManager(
                             )
                         }
                         is CheckResult.Error -> {
-                            _state.value = UpdateState.Failed(check.exception)
+                            _state.value = if (automatic) UpdateState.Idle else UpdateState.Failed(check.exception)
                         }
                     }
                 },
                 onFailure = { error ->
                     val updateEx = (error as? UpdateException)
                         ?: UpdateException.NetworkException(error.localizedMessage ?: "Network error", error)
-                    _state.value = UpdateState.Failed(updateEx)
+                    _state.value = if (automatic) UpdateState.Idle else UpdateState.Failed(updateEx)
                 }
             )
+            if (_state.value is UpdateState.UpToDate || _state.value is UpdateState.Available) {
+                repository.saveLastCheckedTime(System.currentTimeMillis())
+            }
         }
     }
 
@@ -141,6 +172,8 @@ class UpdateManager(
                     }
                 )
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val err = (e as? UpdateException)
                     ?: UpdateException.NetworkException("Download failed: ${e.localizedMessage}", e)
@@ -150,9 +183,13 @@ class UpdateManager(
     }
 
     fun installUpdate(apkFile: File) {
+        val ready = _state.value as? UpdateState.ReadyToInstall ?: return
+        if (ready.apkFile != apkFile) return
+        installing = ready
         _state.value = UpdateState.Installing
         val result = installer.install(apkFile)
         result.onFailure { ex ->
+            installing = null
             val err = (ex as? UpdateException)
                 ?: UpdateException.InstallationException(ex.localizedMessage ?: "Installation failed", ex)
             _state.value = UpdateState.Failed(err)
@@ -160,6 +197,7 @@ class UpdateManager(
     }
 
     fun resetState() {
+        installing = null
         activeJob?.cancel()
         _state.value = UpdateState.Idle
     }

@@ -33,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +56,8 @@ import com.zenith.focus.core.designsystem.*
 import com.zenith.focus.domain.model.AppLockMode
 import com.zenith.focus.domain.model.InstalledAppInfo
 import com.zenith.focus.domain.repository.AppLockRepository
-import java.util.Locale
+
+internal val selectableModes = listOf(AppLockMode.FOCUS, AppLockMode.NUCLEAR_ONLY, AppLockMode.PERMANENT)
 
 @Composable
 fun AppPickerDialog(
@@ -73,14 +72,19 @@ fun AppPickerDialog(
     var searchQuery by remember { mutableStateOf("") }
     var filterTab by remember { mutableIntStateOf(0) } // 0: All, 1: Downloaded, 2: System
 
+    var scanError by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     var selectedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(Unit) {
-        val apps = appLockRepository.getInstalledApps()
-        installedApps = apps
-        isLoading = false
+        try {
+            installedApps = appLockRepository.getInstalledApps().filterNot { it.isLocked }
+        } catch (e: SecurityException) {
+            scanError = true
+        } finally {
+            isLoading = false
+        }
     }
 
     val filteredApps = remember(installedApps, searchQuery, filterTab) {
@@ -88,8 +92,8 @@ fun AppPickerDialog(
             val matchesSearch = if (searchQuery.isBlank()) {
                 true
             } else {
-                app.appName.contains(searchQuery, ignoreCase = true) ||
-                app.packageName.contains(searchQuery, ignoreCase = true)
+                app.appName.contains(searchQuery.trim(), ignoreCase = true) ||
+                app.packageName.contains(searchQuery.trim(), ignoreCase = true)
             }
 
             val matchesFilter = when (filterTab) {
@@ -102,16 +106,10 @@ fun AppPickerDialog(
         }
     }
 
+    val visiblePackages = remember(filteredApps) { filteredApps.map { it.packageName }.toSet() }
+
     // Warm Ivory Linen & Peach Mist Gradient Canvas
-    val canvasBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFAF7F2),
-                Color(0xFFFBF1E8),
-                Color(0xFFF6EFEB)
-            )
-        )
-    }
+    val canvasBrush = remember(earth) { earth.canvasBrush }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -135,12 +133,12 @@ fun AppPickerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White.copy(alpha = 0.90f))
+                                .background(earth.surface.copy(alpha = 0.90f))
                                 .border(1.dp, earth.border, RoundedCornerShape(14.dp))
                                 .clickable { onDismiss() },
                             contentAlignment = Alignment.Center
@@ -155,14 +153,14 @@ fun AppPickerDialog(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "APP LOCK SHIELD",
+                                text = "APP LOCK",
                                 color = OrbitalMint,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.2.sp
                             )
                             Text(
-                                text = "Select Apps to Lock",
+                                text = "Add apps",
                                 color = earth.textPrimary,
                                 fontSize = 20.sp,
                                 fontFamily = FontFamily.Serif,
@@ -179,7 +177,7 @@ fun AppPickerDialog(
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
-                                text = "${selectedPackages.size} Selected",
+                                text = "${selectedPackages.size}",
                                 color = Color.White,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold
@@ -190,88 +188,25 @@ fun AppPickerDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Mode Selector Segmented Cards
-                Text(
-                    text = "TARGET LOCK MODE FOR SELECTED APPS:",
-                    color = earth.textMuted,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Nuclear Mode Chip
-                    val isNuclearSelected = selectedMode == AppLockMode.NUCLEAR_ONLY
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (isNuclearSelected) Color.White else Color.White.copy(alpha = 0.60f))
-                            .border(
-                                width = if (isNuclearSelected) 1.5.dp else 1.dp,
-                                color = if (isNuclearSelected) OrbitalViolet else earth.border,
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .clickable { selectedMode = AppLockMode.NUCLEAR_ONLY }
-                            .padding(vertical = 12.dp, horizontal = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "☢️ Nuclear Mode",
-                                color = if (isNuclearSelected) OrbitalViolet else earth.textPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = if (isNuclearSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "During Nuclear sessions",
-                                color = earth.textMuted,
-                                fontSize = 10.5.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    // Permanent Mode Chip
-                    val isPermanentSelected = selectedMode == AppLockMode.PERMANENT
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (isPermanentSelected) Color.White else Color.White.copy(alpha = 0.60f))
-                            .border(
-                                width = if (isPermanentSelected) 1.5.dp else 1.dp,
-                                color = if (isPermanentSelected) OrbitalAmber else earth.border,
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .clickable { selectedMode = AppLockMode.PERMANENT }
-                            .padding(vertical = 12.dp, horizontal = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "🔒 Permanent 24/7",
-                                color = if (isPermanentSelected) OrbitalAmber else earth.textPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = if (isPermanentSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Continuous around-the-clock",
-                                color = earth.textMuted,
-                                fontSize = 10.5.sp,
-                                maxLines = 1
-                            )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (mode in selectableModes) {
+                        val active = selectedMode == mode
+                        Box(
+                            modifier = Modifier.weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (active) OrbitalViolet.copy(alpha = 0.12f) else earth.surface)
+                                .border(1.dp, if (active) OrbitalViolet else earth.border, RoundedCornerShape(14.dp))
+                                .clickable { selectedMode = mode }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(mode.displayName, color = if (active) earth.camelOchre else earth.textPrimary,
+                                fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
+                Text(selectedMode.description, color = earth.textMuted, fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 10.dp))
 
                 // Search Bar
                 OutlinedTextField(
@@ -301,8 +236,8 @@ fun AppPickerDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.White.copy(alpha = 0.90f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.80f),
+                        focusedContainerColor = earth.surface.copy(alpha = 0.90f),
+                        unfocusedContainerColor = earth.surface.copy(alpha = 0.80f),
                         focusedBorderColor = earth.textPrimary,
                         unfocusedBorderColor = earth.border,
                         focusedTextColor = earth.textPrimary,
@@ -325,14 +260,14 @@ fun AppPickerDialog(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) earth.textPrimary else Color.White.copy(alpha = 0.60f))
+                                    .background(if (isSelected) earth.textPrimary else earth.surface.copy(alpha = 0.60f))
                                     .border(1.dp, if (isSelected) earth.textPrimary else earth.border, RoundedCornerShape(10.dp))
                                     .clickable { filterTab = index }
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (isSelected) Color.White else earth.textPrimary,
+                                    color = if (isSelected) earth.surface else earth.textPrimary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -342,17 +277,13 @@ fun AppPickerDialog(
 
                     // Select All / Deselect All Action
                     Text(
-                        text = if (selectedPackages.size == filteredApps.size && filteredApps.isNotEmpty()) "Deselect All" else "Select All (${filteredApps.size})",
+                        text = if (visiblePackages.isNotEmpty() && selectedPackages.containsAll(visiblePackages)) "Deselect All" else "Select All (${filteredApps.size})",
                         color = OrbitalCoral,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
-                            .clickable {
-                                selectedPackages = if (selectedPackages.size == filteredApps.size) {
-                                    emptySet()
-                                } else {
-                                    filteredApps.map { it.packageName }.toSet()
-                                }
+                            .clickable(enabled = visiblePackages.isNotEmpty()) {
+                                selectedPackages = toggleVisibleSelection(selectedPackages, visiblePackages)
                             }
                             .padding(vertical = 4.dp, horizontal = 4.dp)
                     )
@@ -386,7 +317,7 @@ fun AppPickerDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (searchQuery.isNotBlank()) "No apps found matching '$searchQuery'" else "No apps found",
+                            text = if (scanError) "Android did not allow access to the app list." else if (searchQuery.isNotBlank()) "No apps found matching '$searchQuery'" else "No more apps in this list",
                             color = earth.textMuted,
                             fontSize = 13.sp
                         )
@@ -400,13 +331,12 @@ fun AppPickerDialog(
                     ) {
                         items(filteredApps, key = { it.packageName }) { app ->
                             val isChecked = selectedPackages.contains(app.packageName)
-                            val isAlreadyLocked = app.isLocked
 
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(if (isChecked) Color.White else Color.White.copy(alpha = 0.85f))
+                                    .background(if (isChecked) earth.surface else earth.surface.copy(alpha = 0.85f))
                                     .border(
                                         width = if (isChecked) 1.5.dp else 1.dp,
                                         color = if (isChecked) OrbitalCoral else earth.border,
@@ -462,24 +392,6 @@ fun AppPickerDialog(
                                     )
                                 }
 
-                                if (isAlreadyLocked && app.lockMode != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(
-                                                if (app.lockMode == AppLockMode.PERMANENT) OrbitalAmber.copy(alpha = 0.15f)
-                                                else OrbitalViolet.copy(alpha = 0.15f)
-                                            )
-                                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(
-                                            text = if (app.lockMode == AppLockMode.PERMANENT) "🔒 Perm" else "☢️ Nuclear",
-                                            color = if (app.lockMode == AppLockMode.PERMANENT) OrbitalAmber else OrbitalViolet,
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
                             }
                         }
                     }

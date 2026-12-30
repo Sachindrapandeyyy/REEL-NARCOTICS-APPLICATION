@@ -1,6 +1,5 @@
 package com.zenith.focus.feature.applock
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -37,8 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,9 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +63,9 @@ import java.util.Locale
 fun AppLockScreen(
     appLockConfig: AppLockConfig,
     isNuclearActive: Boolean,
+    isFocusActive: Boolean,
+    isConnected: Boolean,
+    onEnableAccessibility: () -> Unit,
     onBackClicked: () -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
     onAddAppsClicked: () -> Unit,
@@ -76,9 +73,10 @@ fun AppLockScreen(
     onUnlockApp: (packageName: String) -> Unit
 ) {
     val earth = EarthTheme.colors
-    val context = LocalContext.current
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: All, 1: Permanent, 2: Nuclear
+    val sessionActive = isNuclearActive || isFocusActive
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf<LockedAppRule?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var appToUnlock by remember { mutableStateOf<LockedAppRule?>(null) }
 
@@ -90,7 +88,8 @@ fun AppLockScreen(
         lockedList.filter { rule ->
             val matchesTab = when (selectedTab) {
                 1 -> rule.lockMode == AppLockMode.PERMANENT || rule.lockMode == AppLockMode.BOTH
-                2 -> rule.lockMode == AppLockMode.NUCLEAR_ONLY || rule.lockMode == AppLockMode.BOTH
+                2 -> rule.lockMode == AppLockMode.FOCUS
+                3 -> rule.lockMode == AppLockMode.NUCLEAR_ONLY
                 else -> true
             }
             val matchesSearch = if (searchQuery.isBlank()) {
@@ -104,15 +103,7 @@ fun AppLockScreen(
     }
 
     // Warm Ivory Linen & Peach Mist Gradient Canvas
-    val canvasBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFAF7F2),
-                Color(0xFFFBF1E8),
-                Color(0xFFF6EFEB)
-            )
-        )
-    }
+    val canvasBrush = remember(earth) { earth.canvasBrush }
 
     Box(
         modifier = Modifier
@@ -137,7 +128,7 @@ fun AppLockScreen(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.90f))
+                            .background(earth.surface.copy(alpha = 0.90f))
                             .border(1.dp, earth.border, RoundedCornerShape(16.dp))
                             .clickable { onBackClicked() },
                         contentAlignment = Alignment.Center
@@ -150,122 +141,44 @@ fun AppLockScreen(
                         )
                     }
                     Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = "APPLICATION SHIELD",
-                            color = OrbitalMint,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp
-                        )
-                        Text(
-                            text = "App Lock",
-                            color = earth.textPrimary,
-                            fontSize = 22.sp,
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Normal
-                        )
-                    }
+                    Text("App Lock", color = earth.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
 
-                // Master Shield Toggle
                 EtherealToggle(
-                    checked = if (isNuclearActive) true else appLockConfig.isAppLockEnabled,
-                    enabled = !isNuclearActive,
+                    checked = isNuclearActive || appLockConfig.isAppLockEnabled,
+                    enabled = !sessionActive,
                     activeColor = OrbitalMint,
-                    onCheckedChange = {
-                        if (isNuclearActive) {
-                            Toast.makeText(context, "☢️ Master App Lock is locked ON during Nuclear Mode!", Toast.LENGTH_SHORT).show()
-                        } else {
-                            onToggleAppLock(it)
-                        }
-                    }
+                    onCheckedChange = onToggleAppLock
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Nuclear Active Tamper Warning
-            if (isNuclearActive) {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, OrbitalCoral.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = "☢️", fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
-                        Column {
-                            Text(
-                                text = "NUCLEAR LOCK ACTIVE",
-                                color = OrbitalCoral,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
-                            )
-                            Text(
-                                text = "Locked apps cannot be modified or unlocked until your session expires.",
-                                color = earth.textPrimary,
-                                fontSize = 11.5.sp,
-                                lineHeight = 15.sp
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
+            val message = when {
+                !isConnected -> "Accessibility is off. Tap to enable blocking."
+                isNuclearActive -> "Nuclear Mode is active. All saved rules apply until it ends."
+                !appLockConfig.isAppLockEnabled -> "App Lock is off. Only Nuclear Mode applies saved rules."
+                isFocusActive -> "Focus Lock is active. End the session to edit your rules."
+                else -> "Tap a mode to change when an app is blocked."
             }
-
-            // ====================================================================
-            // 2. 3-METRIC SUMMARY CARDS
-            // ====================================================================
+            Text(
+                text = message, fontSize = 13.sp, lineHeight = 18.sp,
+                color = if (isConnected) earth.textMuted else OrbitalCoral,
+                modifier = Modifier.fillMaxWidth().clickable(enabled = !isConnected, onClick = onEnableAccessibility)
+            )
+            Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                MetricSummaryCard(
-                    title = "Total Locked",
-                    count = appLockConfig.totalCount,
-                    accentColor = OrbitalMint,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricSummaryCard(
-                    title = "Permanent",
-                    count = appLockConfig.permanentCount,
-                    accentColor = OrbitalAmber,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricSummaryCard(
-                    title = "Nuclear",
-                    count = appLockConfig.nuclearCount,
-                    accentColor = OrbitalViolet,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // ====================================================================
-            // 3. FILTER TABS (FROSTED CHIPS)
-            // ====================================================================
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf(
-                    "All (${appLockConfig.totalCount})",
-                    "Permanent (${appLockConfig.permanentCount})",
-                    "Nuclear (${appLockConfig.nuclearCount})"
+                    "All (${appLockConfig.totalCount})", "24/7", "Focus", "Nuclear"
                 ).forEachIndexed { index, label ->
                     val isSelected = selectedTab == index
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.50f))
+                            .background(if (isSelected) earth.surface else earth.surface.copy(alpha = 0.50f))
                             .border(
                                 1.dp,
                                 if (isSelected) earth.textPrimary else earth.border,
@@ -278,7 +191,7 @@ fun AppLockScreen(
                         Text(
                             text = label,
                             color = earth.textPrimary,
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         )
                     }
@@ -318,8 +231,8 @@ fun AppLockScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.White.copy(alpha = 0.90f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.80f),
+                        focusedContainerColor = earth.surface.copy(alpha = 0.90f),
+                        unfocusedContainerColor = earth.surface.copy(alpha = 0.80f),
                         focusedBorderColor = earth.textPrimary,
                         unfocusedBorderColor = earth.border,
                         focusedTextColor = earth.textPrimary,
@@ -348,7 +261,7 @@ fun AppLockScreen(
                             modifier = Modifier
                                 .size(68.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.90f))
+                                .background(earth.surface.copy(alpha = 0.90f))
                                 .border(1.dp, earth.border, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
@@ -363,7 +276,7 @@ fun AppLockScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
-                            text = "No Apps Locked Yet",
+                            text = "No apps selected",
                             color = earth.textPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
@@ -373,7 +286,7 @@ fun AppLockScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "Lock distracting social media, games, or video apps permanently or during Nuclear sessions.",
+                            text = "Choose apps to block all day, during Focus Lock, or only during Nuclear Mode.",
                             color = earth.textMuted,
                             fontSize = 12.5.sp,
                             textAlign = TextAlign.Center,
@@ -383,6 +296,7 @@ fun AppLockScreen(
                         Spacer(modifier = Modifier.height(20.dp))
 
                         Button(
+                            enabled = !sessionActive,
                             onClick = onAddAppsClicked,
                             colors = ButtonDefaults.buttonColors(containerColor = OrbitalMint),
                             shape = RoundedCornerShape(16.dp),
@@ -415,19 +329,9 @@ fun AppLockScreen(
                     items(filteredList, key = { it.packageName }) { rule ->
                         LockedAppCard(
                             rule = rule,
-                            isNuclearActive = isNuclearActive,
-                            onUpdateMode = { newMode -> onUpdateMode(rule.packageName, newMode) },
-                            onUnlock = {
-                                if (isNuclearActive) {
-                                    Toast.makeText(
-                                        context,
-                                        "🔒 Cannot unlock ${rule.appName} while Nuclear Mode is active!",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                } else {
-                                    appToUnlock = rule
-                                }
-                            }
+                            readOnly = sessionActive,
+                            onEdit = { editing = rule },
+                            onUnlock = { appToUnlock = rule }
                         )
                     }
 
@@ -448,6 +352,7 @@ fun AppLockScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Button(
+                        enabled = !sessionActive,
                         onClick = onAddAppsClicked,
                         colors = ButtonDefaults.buttonColors(containerColor = OrbitalCoral),
                         shape = RoundedCornerShape(20.dp),
@@ -463,13 +368,32 @@ fun AppLockScreen(
             }
         }
 
-        // Confirmation Dialog
-        if (appToUnlock != null) {
+        if (!sessionActive) editing?.let { rule ->
+            AlertDialog(
+                onDismissRequest = { editing = null },
+                title = { Text(rule.appName) },
+                text = {
+                    Column {
+                        for (mode in selectableModes) {
+                            Column(Modifier.fillMaxWidth().clickable {
+                                editing = null
+                                onUpdateMode(rule.packageName, mode)
+                            }.padding(vertical = 12.dp)) {
+                                Text(mode.displayName, fontWeight = FontWeight.Bold,
+                                    color = if (mode.displayName == rule.lockMode.displayName) OrbitalViolet else earth.textPrimary)
+                                Text(mode.description, color = earth.textMuted, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { OutlinedButton(onClick = { editing = null }) { Text("Cancel") } }
+            )
+        }
+        if (appToUnlock != null && !sessionActive) {
             val rule = appToUnlock!!
-            val isPermanent = rule.lockMode == AppLockMode.PERMANENT || rule.lockMode == AppLockMode.BOTH
             AlertDialog(
                 onDismissRequest = { appToUnlock = null },
-                containerColor = Color.White,
+                containerColor = earth.surface,
                 shape = RoundedCornerShape(22.dp),
                 title = {
                     Text(
@@ -482,9 +406,7 @@ fun AppLockScreen(
                 },
                 text = {
                     Text(
-                        text = "Are you sure you want to remove protection for ${rule.appName}? " +
-                                if (isPermanent) "This app is currently locked continuously 24/7."
-                                else "This app is set to lock during Nuclear mode sessions.",
+                        text = "Remove the ${rule.lockMode.displayName} rule for ${rule.appName}?",
                         color = earth.textMuted,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
@@ -517,53 +439,17 @@ fun AppLockScreen(
 }
 
 @Composable
-private fun MetricSummaryCard(
-    title: String,
-    count: Int,
-    accentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val earth = EarthTheme.colors
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
-        modifier = modifier.border(1.dp, earth.border, RoundedCornerShape(18.dp))
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = count.toString(),
-                color = accentColor,
-                fontSize = 22.sp,
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = title,
-                color = earth.textMuted,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
 private fun LockedAppCard(
     rule: LockedAppRule,
-    isNuclearActive: Boolean,
-    onUpdateMode: (AppLockMode) -> Unit,
+    readOnly: Boolean,
+    onEdit: () -> Unit,
     onUnlock: () -> Unit
 ) {
     val earth = EarthTheme.colors
 
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+        colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
         modifier = Modifier
             .fillMaxWidth()
             .border(1.dp, earth.border, RoundedCornerShape(18.dp))
@@ -604,16 +490,13 @@ private fun LockedAppCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (isPermanent) OrbitalAmber.copy(alpha = 0.15f) else OrbitalViolet.copy(alpha = 0.15f))
-                            .clickable(enabled = !isNuclearActive) {
-                                val nextMode = if (isPermanent) AppLockMode.NUCLEAR_ONLY else AppLockMode.PERMANENT
-                                onUpdateMode(nextMode)
-                            }
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .clickable(enabled = !readOnly, onClick = onEdit)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = if (isPermanent) "🔒 Permanent 24/7" else "☢️ Nuclear Only",
+                            text = rule.lockMode.displayName + if (readOnly) "" else "  ▾",
                             color = if (isPermanent) OrbitalAmber else OrbitalViolet,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -623,12 +506,12 @@ private fun LockedAppCard(
             // Unlock / Trash Button
             IconButton(
                 onClick = onUnlock,
-                enabled = !isNuclearActive
+                enabled = !readOnly
             ) {
                 Icon(
                     imageVector = Icons.Outlined.DeleteOutline,
                     contentDescription = "Unlock",
-                    tint = if (isNuclearActive) earth.textMuted.copy(alpha = 0.5f) else OrbitalCoral,
+                    tint = if (readOnly) earth.textMuted.copy(alpha = 0.5f) else OrbitalCoral,
                     modifier = Modifier.size(20.dp)
                 )
             }

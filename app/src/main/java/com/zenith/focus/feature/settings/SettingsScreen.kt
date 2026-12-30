@@ -1,7 +1,7 @@
 package com.zenith.focus.feature.settings
 
-import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,16 +16,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LightMode
@@ -37,7 +35,6 @@ import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.SystemSecurityUpdateGood
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -62,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +70,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.zenith.focus.core.designsystem.*
@@ -85,13 +82,14 @@ import com.zenith.focus.domain.model.FrictionType
 import com.zenith.focus.domain.model.HabitConfig
 import com.zenith.focus.domain.model.ProtectionConfig
 import com.zenith.focus.feature.protection.EtherealToggle
-import com.zenith.focus.receiver.ZenithDeviceAdminReceiver
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
 fun SettingsScreen(
     config: ProtectionConfig,
+    appTheme: String = "SYSTEM",
+    onSetTheme: (String) -> Unit = {},
     isServiceConnected: Boolean,
     isNuclearActive: Boolean = false,
     isLockActive: Boolean = false,
@@ -100,8 +98,6 @@ fun SettingsScreen(
     onUpdateHabitConfig: (HabitConfig) -> Unit = {},
     onUpdateProtectionConfig: (ProtectionConfig) -> Unit = {},
     onOpenPhysicalAnchorDialog: () -> Unit = {},
-    todayTotalBlocks: Int = 0,
-    focusStreakDays: Int = 1,
     onShowUpdateDialog: () -> Unit = {},
     onSelectFrictionType: (FrictionType) -> Unit = {},
     onSetPin: suspend (String) -> Unit = {},
@@ -110,7 +106,6 @@ fun SettingsScreen(
 ) {
     val earth = EarthTheme.colors
     val context = LocalContext.current
-    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
     val coroutineScope = rememberCoroutineScope()
     val handleOpenAccessibility: () -> Unit = onEnableAccessibility ?: {
         OemNavigationManager.openAccessibilitySettings(context)
@@ -121,14 +116,14 @@ fun SettingsScreen(
     val isSessionLocked = isNuclearActive || isLockActive
     val updateState = updateManager?.state?.collectAsState()?.value
 
+    var batteryExempt by remember(context) {
+        mutableStateOf(OemNavigationManager.isBatteryOptimizationIgnored(context))
+    }
     var showRestrictedDialog by remember { mutableStateOf(false) }
     var showFrictionPickerDialog by remember { mutableStateOf(false) }
     var showPinSetupDialog by remember { mutableStateOf(false) }
     var showPhraseEditorDialog by remember { mutableStateOf(false) }
     var showRoutineScheduleDialog by remember { mutableStateOf(false) }
-    var isDeviceAdminActive by remember {
-        mutableStateOf(ZenithDeviceAdminReceiver.isAdminActive(context))
-    }
     var isSecureSettingsGranted by remember {
         mutableStateOf(com.zenith.focus.feature.sensory.GrayscaleController.isPermissionGranted(context))
     }
@@ -143,7 +138,7 @@ fun SettingsScreen(
     DisposableEffect(lifecycleOwner, isNuclearActive) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                isDeviceAdminActive = ZenithDeviceAdminReceiver.isAdminActive(context)
+                batteryExempt = OemNavigationManager.isBatteryOptimizationIgnored(context)
                 isSecureSettingsGranted = com.zenith.focus.feature.sensory.GrayscaleController.isPermissionGranted(context)
                 isDeviceOwner = com.zenith.focus.core.security.DeviceOwnerManager.isDeviceOwner(context)
             }
@@ -155,15 +150,7 @@ fun SettingsScreen(
     }
 
     // Warm Ivory Linen & Peach Mist Gradient Canvas
-    val canvasBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFAF7F2),
-                Color(0xFFFBF1E8),
-                Color(0xFFF6EFEB)
-            )
-        )
-    }
+    val canvasBrush = remember(earth) { earth.canvasBrush }
 
     Box(
         modifier = Modifier
@@ -176,41 +163,13 @@ fun SettingsScreen(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 22.dp, vertical = 20.dp)
         ) {
-            // ====================================================================
-            // 1. EDITORIAL HEADER
-            // ====================================================================
-            Text(
-                text = "SYSTEM & PREFERENCES",
-                color = OrbitalCoral,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Settings & Guard",
-                color = earth.textPrimary,
-                fontSize = 28.sp,
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Normal
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Configure hardware defenses, mindful routines, and device armor.",
-                color = earth.textMuted,
-                fontSize = 13.sp,
-                lineHeight = 18.sp
-            )
-
+            Text("Settings", color = earth.textPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(20.dp))
 
-            // ====================================================================
-            // 2. NUCLEAR MODE STATUS (IF ACTIVE)
-            // ====================================================================
             if (isNuclearActive) {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                    colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(1.5.dp, OrbitalCoral.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
@@ -232,7 +191,7 @@ fun SettingsScreen(
                                 letterSpacing = 0.5.sp
                             )
                             Text(
-                                text = "Preferences & hardware uninstallation barriers are locked until session ends.",
+                                text = "You can change your unlock method, PIN, pledge and app rules after this session.",
                                 color = earth.textPrimary,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp
@@ -246,23 +205,23 @@ fun SettingsScreen(
             // ====================================================================
             // 3. GROUP 1: SYSTEM HARDWARE ENFORCERS (UNIFIED FROSTED CONTAINER)
             // ====================================================================
-            GroupHeader(title = "HARDWARE SHIELDS", subtitle = "Core system bindings")
+            GroupHeader(title = "Permissions", subtitle = "Manage Android access")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
             ) {
                 Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) {
-                    // Item 1: Accessibility Shield
+                    // Item 1: Accessibility
                     SettingsActionRow(
                         icon = Icons.Outlined.Shield,
                         iconTint = if (isServiceConnected) OrbitalMint else OrbitalCoral,
-                        title = "Accessibility Shield",
-                        subtitle = if (isServiceConnected) "Active & protecting dopamine baseline" else "Disabled • Tap to grant permission",
+                        title = "Accessibility",
+                        subtitle = if (isServiceConnected) "Connected" else "Disabled • Tap to grant permission",
                         badge = if (isServiceConnected) "ACTIVE" else "REQUIRED",
                         badgeColor = if (isServiceConnected) OrbitalMint else OrbitalCoral,
                         onClick = handleOpenAccessibility
@@ -270,27 +229,35 @@ fun SettingsScreen(
 
                     EtherealDivider()
 
-                    // Item 2: Anti-Uninstall Device Admin
-                    SettingsActionRow(
-                        icon = Icons.Outlined.AdminPanelSettings,
-                        iconTint = if (isDeviceAdminActive) OrbitalMint else OrbitalAmber,
-                        title = "Anti-Uninstall Armor",
-                        subtitle = if (isDeviceAdminActive) "Active • Prevents bypass uninstallation" else "Device Admin inactive",
-                        badge = if (isDeviceAdminActive) "PROTECTED" else "ENABLE",
-                        badgeColor = if (isDeviceAdminActive) OrbitalMint else OrbitalAmber,
-                        onClick = {
-                            ZenithDeviceAdminReceiver.openDeviceAdminActivation(context)
-                        }
+                    SettingsToggleRow(
+                        icon = Icons.Outlined.Shield,
+                        iconTint = OrbitalViolet,
+                        title = "Freezer protection",
+                        subtitle = if (isServiceConnected)
+                            "Close detected Freeze menus for Reel Narcotics during Focus and Nuclear sessions."
+                        else "Requires Accessibility. Support varies by phone.",
+                        isChecked = config.protectFromFreezer,
+                        onCheckedChange = { onUpdateProtectionConfig(config.copy(protectFromFreezer = it)) }
                     )
-
                     EtherealDivider()
 
-                    // Item 3: Restricted Settings & Battery Guidance
+                    SettingsActionRow(
+                        icon = Icons.Outlined.BatterySaver,
+                        iconTint = if (batteryExempt) OrbitalMint else OrbitalSky,
+                        title = "Battery optimization",
+                        subtitle = if (batteryExempt) "Exempt from Android Doze. Tap to review."
+                            else "If sessions stop early, find Reel Narcotics under All apps. Exemption can use more power.",
+                        badge = if (batteryExempt) "EXEMPT" else "REVIEW",
+                        badgeColor = if (batteryExempt) OrbitalMint else OrbitalSky,
+                        onClick = { OemNavigationManager.openBatteryOptimization(context) }
+                    )
+                    EtherealDivider()
+
                     SettingsActionRow(
                         icon = Icons.Outlined.VerifiedUser,
                         iconTint = OrbitalSky,
-                        title = "OEM Background Guard",
-                        subtitle = "Prevent Android OS from putting protection service to sleep",
+                        title = "Background access",
+                        subtitle = "Accessibility and auto-start help for your phone",
                         badge = "GUIDE",
                         badgeColor = OrbitalSky,
                         onClick = {
@@ -305,12 +272,12 @@ fun SettingsScreen(
             // ====================================================================
             // 4. GROUP 2: MINDFUL HABIT SCHEDULES (UNIFIED FROSTED CONTAINER)
             // ====================================================================
-            GroupHeader(title = "ATTENTION ROUTINES", subtitle = "Automated habit prompts")
+            GroupHeader(title = "Daily routines", subtitle = "Reminders and bedtime settings")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -387,14 +354,14 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ====================================================================
-            // PSYCHOLOGICAL ARMOR (ANTI-IMPULSE ENGINES)
+            // Scrolling habits (ANTI-IMPULSE ENGINES)
             // ====================================================================
-            GroupHeader(title = "PSYCHOLOGICAL ARMOR", subtitle = "Impulse, time blindness & doomscroll guards")
+            GroupHeader(title = "Scrolling habits", subtitle = "Pause before opening apps and limit scrolling")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -445,91 +412,56 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ====================================================================
-            // PHYSICAL & SENSORY ARMOR (NFC / QR ANCHOR & AUTO-GRAYSCALE)
+            // Physical key (NFC / QR ANCHOR & AUTO-GRAYSCALE)
             // ====================================================================
-            GroupHeader(title = "PHYSICAL & SENSORY ARMOR", subtitle = "Hardware NFC/QR keys & dopamine-free display")
+            GroupHeader(title = "Physical key", subtitle = "Unlock with an NFC tag or QR code")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
             ) {
                 Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) {
-                    // Item 1: Auto-Grayscale Monochrome Mode
-                    SettingsToggleRow(
-                        icon = Icons.Outlined.ColorLens,
-                        iconTint = if (isSecureSettingsGranted) OrbitalMint else OrbitalAmber,
-                        title = "Auto-Grayscale (Monochrome)",
-                        subtitle = if (isSecureSettingsGranted)
-                            "Monochrome screen during Nuclear Mode to kill color dopamine"
-                        else
-                            "Requires 1-time ADB permission • Tap command below to copy",
-                        isChecked = config.enableAutoGrayscale,
-                        onCheckedChange = { enabled ->
-                            if (!enabled && isNuclearActive) {
-                                Toast.makeText(context, "Auto-Grayscale cannot be disabled during active Nuclear Mode.", Toast.LENGTH_SHORT).show()
-                            } else {
-                                if (enabled && !isSecureSettingsGranted) {
-                                    Toast.makeText(context, "Grant WRITE_SECURE_SETTINGS via ADB first!", Toast.LENGTH_LONG).show()
+                    if (isSecureSettingsGranted || config.enableAutoGrayscale) {
+                        SettingsToggleRow(
+                            icon = Icons.Outlined.ColorLens,
+                            iconTint = OrbitalViolet,
+                            title = "Grayscale",
+                            subtitle = if (isSecureSettingsGranted) "Use grayscale during Nuclear Mode"
+                                else "Permission missing. Turn off to remove this option.",
+                            isChecked = config.enableAutoGrayscale,
+                            onCheckedChange = { enabled ->
+                                if (!enabled || isSecureSettingsGranted) {
+                                    if (isNuclearActive) {
+                                        if (enabled) com.zenith.focus.feature.sensory.GrayscaleController.enableGrayscale(context)
+                                        else com.zenith.focus.feature.sensory.GrayscaleController.restoreColor(context)
+                                    }
+                                    onUpdateProtectionConfig(config.copy(enableAutoGrayscale = enabled))
                                 }
-                                if (enabled && isNuclearActive && isSecureSettingsGranted) {
-                                    com.zenith.focus.feature.sensory.GrayscaleController.applyGrayscaleIfEnabled(context, true)
-                                }
-                                onUpdateProtectionConfig(config.copy(enableAutoGrayscale = enabled))
                             }
-                        }
-                    )
-
-                    if (!isSecureSettingsGranted) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFFFF3E0))
-                                .border(1.dp, Color(0xFFFFB74D), RoundedCornerShape(10.dp))
-                                .clickable {
-                                    clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(com.zenith.focus.feature.sensory.GrayscaleController.ADB_GRANT_COMMAND))
-                                    android.widget.Toast.makeText(context, "ADB grant command copied to clipboard!", android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                                .padding(10.dp)
-                        ) {
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = "⚠️ ADB SETUP REQUIRED", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(text = "(Tap to Copy)", fontSize = 10.sp, color = Color(0xFFE65100))
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = com.zenith.focus.feature.sensory.GrayscaleController.ADB_GRANT_COMMAND,
-                                    fontSize = 11.sp,
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                    color = Color(0xFFBF360C)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        )
+                        EtherealDivider()
                     }
-
-                    EtherealDivider()
 
                     // Item 2: Physical Anchor Lock (NFC / QR)
                     val hasAnchorLinked = config.nfcAnchorHash.isNotBlank() || config.qrAnchorHash.isNotBlank()
                     SettingsActionRow(
                         icon = Icons.Outlined.Nfc,
                         iconTint = if (config.enablePhysicalAnchor && hasAnchorLinked) OrbitalMint else OrbitalSky,
-                        title = "Physical Anchor Key (NFC / QR)",
+                        title = "NFC or QR key",
                         subtitle = if (hasAnchorLinked)
                             "Active • Tap card or scan QR to unlock early"
                         else
-                            "Free DIY Brick alternative • Tap to link card or QR",
-                        badge = if (config.enablePhysicalAnchor && hasAnchorLinked) "ACTIVE" else "CONFIGURE",
+                            "Link a card or QR code",
+                        badge = if (isSessionLocked) "LOCKED" else if (config.enablePhysicalAnchor && hasAnchorLinked) "ACTIVE" else "SET UP",
                         badgeColor = if (config.enablePhysicalAnchor && hasAnchorLinked) OrbitalMint else OrbitalSky,
-                        onClick = onOpenPhysicalAnchorDialog
+                        onClick = {
+                            if (isSessionLocked) Toast.makeText(context, "End the session before changing your key.", Toast.LENGTH_SHORT).show()
+                            else onOpenPhysicalAnchorDialog()
+                        }
                     )
                 }
             }
@@ -537,14 +469,14 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ====================================================================
-            // UNLOCK FRICTION & PIN CHALLENGE CONFIGURATION
+            // Unlock settings CHALLENGE CONFIGURATION
             // ====================================================================
-            GroupHeader(title = "UNLOCK FRICTION & PIN", subtitle = "Challenge required before unlocking Focus Lock early")
+            GroupHeader(title = "Unlock settings", subtitle = "Choose how to end a Focus Lock early")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -578,11 +510,14 @@ fun SettingsScreen(
                     SettingsActionRow(
                         icon = Icons.Outlined.Security,
                         iconTint = if (hasPin) OrbitalMint else OrbitalSky,
-                        title = "Focus PIN Code",
-                        subtitle = if (hasPin) "4–8 digit PIN active" else "Optional PIN required for PIN_CODE mode",
-                        badge = if (hasPin) "MANAGE" else "SET PIN",
+                        title = "Focus PIN",
+                        subtitle = if (hasPin) "4–8 digit PIN active" else "Use a 4–8 digit PIN to unlock",
+                        badge = if (isSessionLocked) "LOCKED" else if (hasPin) "MANAGE" else "SET PIN",
                         badgeColor = if (hasPin) OrbitalMint else OrbitalSky,
-                        onClick = { showPinSetupDialog = true }
+                        onClick = {
+                            if (!isSessionLocked) showPinSetupDialog = true
+                            else Toast.makeText(context, "End the session before changing your PIN.", Toast.LENGTH_SHORT).show()
+                        }
                     )
 
                     EtherealDivider()
@@ -607,15 +542,41 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            GroupHeader(title = "Appearance", subtitle = "Choose a theme")
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(earth.surface).padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark").forEach { (key, title) ->
+                    val selected = appTheme == key
+                    val shape = RoundedCornerShape(14.dp)
+                    Box(
+                        modifier = Modifier.weight(1f).clip(shape)
+                            .background(if (selected) earth.camelLight else earth.surfaceVariant)
+                            .border(1.dp, if (selected) earth.camelOchre else earth.border, shape)
+                            .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) { onSetTheme(key) }
+                            .padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(title, color = if (selected) earth.camelOchre else earth.textPrimary,
+                            fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
             // ====================================================================
             // 5. GROUP 3: APPLICATION UPDATES & ENGINE (UNIFIED FROSTED CONTAINER)
             // ====================================================================
-            GroupHeader(title = "ENGINE & UPDATES", subtitle = "Release channel")
+            GroupHeader(title = if (com.zenith.focus.BuildConfig.ENABLE_SELF_UPDATER) "About & updates" else "About", subtitle = "Your activity stays on this device")
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = earth.surface.copy(alpha = 0.90f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, earth.border, RoundedCornerShape(22.dp))
@@ -635,8 +596,8 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = when (updateState) {
-                                    is UpdateState.Available -> "Update v${updateState.manifest.versionName} ready • ${focusStreakDays}d streak"
-                                    else -> "Ethereal Aurora • $todayTotalBlocks kicks today • ${focusStreakDays}d streak"
+                                    is UpdateState.Available -> "Update v${updateState.manifest.versionName} ready"
+                                    else -> "Installed version"
                                 },
                                 color = if (updateState is UpdateState.Available) OrbitalCoral else earth.textMuted,
                                 fontSize = 12.sp
@@ -673,184 +634,27 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ====================================================================
-            // GOD MODE (ADB DEVICE OWNER) CARD
-            // ====================================================================
-            GroupHeader(title = "GOD MODE (ADB)", subtitle = "Ultimate tamper-proofing")
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.90f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        if (isDeviceOwner) earth.forestGreen else earth.border,
-                        RoundedCornerShape(22.dp)
-                    )
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (isDeviceOwner) "⚡" else "🛡️", fontSize = 18.sp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Device Owner Status",
-                                color = earth.textPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isDeviceOwner) earth.forestGreen.copy(alpha = 0.15f) else earth.surfaceVariant)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = if (isDeviceOwner) "Active (God Mode Armed)" else "Not Enabled",
-                                color = if (isDeviceOwner) earth.forestGreen else earth.textMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (isDeviceOwner) {
-                            "Device Owner privileges active. Uninstallation, application controls, and safe boot are natively blocked during Nuclear Sessions."
+            // Keep a way to relinquish legacy privileges for already provisioned devices.
+            if (isDeviceOwner) {
+                OutlinedButton(
+                    onClick = {
+                        if (com.zenith.focus.core.security.DeviceOwnerManager.deactivateDeviceOwner(context)) {
+                            isDeviceOwner = false
                         } else {
-                            "Connect your phone to a PC and run the ADB command below to grant Device Owner privileges for zero-bypass focus."
-                        },
-                        color = earth.textMuted,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // ADB Command Box with Copy button
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFF2EEE9))
-                            .clickable {
-                                clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(com.zenith.focus.core.security.DeviceOwnerManager.ADB_PROVISION_COMMAND))
-                                android.widget.Toast.makeText(context, "Copied ADB command to clipboard", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                            .padding(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = com.zenith.focus.core.security.DeviceOwnerManager.ADB_PROVISION_COMMAND,
-                                color = Color(0xFF333333),
-                                fontSize = 10.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.weight(1f).padding(end = 8.dp)
-                            )
-                            Text(
-                                text = "COPY",
-                                color = OrbitalCoral,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Toast.makeText(context, "Could not remove device management.", Toast.LENGTH_SHORT).show()
                         }
-                    }
-
-                    if (isDeviceOwner) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = {
-                                if (isNuclearActive) {
-                                    android.widget.Toast.makeText(context, "Cannot deactivate God Mode during an active lock!", android.widget.Toast.LENGTH_SHORT).show()
-                                } else {
-                                    val success = com.zenith.focus.core.security.DeviceOwnerManager.deactivateDeviceOwner(context)
-                                    if (success) {
-                                        isDeviceOwner = false
-                                        android.widget.Toast.makeText(context, "Device Owner deactivated", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            },
-                            enabled = !isNuclearActive,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().height(38.dp)
-                        ) {
-                            Text(
-                                text = if (isNuclearActive) "LOCKED DURING NUCLEAR MODE" else "DEACTIVATE GOD MODE",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // ====================================================================
-            // 6. GROUP 4: PRIVACY & DATA GUARANTEE
-            // ====================================================================
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.70f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, earth.border, RoundedCornerShape(22.dp))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(OrbitalMintSoft),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = "Safe",
-                            tint = OrbitalMint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "100% Offline & Private",
-                            color = earth.textPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Zero remote tracking. All app usage, focus sessions, and statistics remain exclusively in your local on-device SQLite database.",
-                            color = earth.textMuted,
-                            fontSize = 11.5.sp,
-                            lineHeight = 15.sp
-                        )
-                    }
+                    Text("Remove device management")
                 }
             }
 
-            Spacer(modifier = Modifier.height(100.dp))
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 
-    if (showFrictionPickerDialog) {
+    if (showFrictionPickerDialog && !isSessionLocked) {
         FrictionMethodPickerDialog(
             currentType = config.frictionType,
             hasPinConfigured = !config.pinHash.isNullOrBlank(),
@@ -867,7 +671,7 @@ fun SettingsScreen(
         )
     }
 
-    if (showPinSetupDialog) {
+    if (showPinSetupDialog && !isSessionLocked) {
         PinSetupModalDialog(
             hasExistingPin = !config.pinHash.isNullOrBlank(),
             canClearPin = !isSessionLocked,
@@ -895,7 +699,7 @@ fun SettingsScreen(
         )
     }
 
-    if (showPhraseEditorDialog) {
+    if (showPhraseEditorDialog && !isSessionLocked) {
         UnlockPhraseEditorDialog(
             currentPhrase = config.unlockPhrase,
             onDismiss = { showPhraseEditorDialog = false },
@@ -965,7 +769,7 @@ private fun FrictionMethodPickerDialog(
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (isSelected) OrbitalVioletSoft else Color.White)
+                            .background(if (isSelected) earth.camelLight else earth.surface)
                             .border(
                                 1.dp,
                                 if (isSelected) OrbitalViolet else earth.border,
@@ -1088,13 +892,16 @@ private fun UnlockPhraseEditorDialog(
     var phraseInput by remember { mutableStateOf(currentPhrase) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = earth.surfaceSoft,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 24.dp)
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
                 Text("UNLOCK PLEDGE", color = OrbitalCoral, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("Custom Commitment Phrase", color = earth.textPrimary, fontSize = 18.sp, fontFamily = FontFamily.Serif)
@@ -1162,7 +969,7 @@ private fun RoutineScheduleEditorDialog(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
-                Text("ATTENTION ROUTINES", color = OrbitalSky, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Daily routines", color = OrbitalSky, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("Customize Daily Times", color = earth.textPrimary, fontSize = 18.sp, fontFamily = FontFamily.Serif)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -1222,7 +1029,7 @@ private fun TimeStepperRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White)
+            .background(earth.surface)
             .border(1.dp, earth.border, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1245,7 +1052,7 @@ private fun TimeStepperRow(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(OrbitalVioletSoft)
+                    .background(earth.camelLight)
                     .clickable { onStepMinutes(30) }
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
@@ -1266,17 +1073,17 @@ private fun GroupHeader(title: String, subtitle: String) {
         Text(
             text = title,
             color = earth.textPrimary,
-            fontSize = 12.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
+            letterSpacing = 0.1.sp
         )
         if (subtitle.isNotBlank()) {
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 color = earth.textMuted,
-                fontSize = 11.5.sp,
-                lineHeight = 15.sp
+                fontSize = 13.sp,
+                lineHeight = 18.sp
             )
         }
     }
@@ -1416,7 +1223,7 @@ private fun SettingsToggleRow(
 @Composable
 private fun EtherealDivider() {
     Divider(
-        color = Color(0xFFF0EBE1),
+        color = EarthTheme.colors.border,
         thickness = 1.dp
     )
 }

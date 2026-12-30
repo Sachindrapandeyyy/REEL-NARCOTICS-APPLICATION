@@ -106,18 +106,14 @@ Agar aap kisi judge, investor, examiner ya user ko project ka live demo de rahe 
 3. **Result:** Sub-50ms ke andar bina DOM render hue user turant phone ke Home Screen par eject ho jata hai, physical vibration alert trigger hota hai, aur toast aata hai: *"🛡️ Explicit content blocked. Exiting to Home."*
 4. Webpage footer me "Terms of Service" ya "Report" hone par bhi koi bypass nahi ho sakta!
 
-### Step 6: Permanent App Lock & Nuclear Mode Demo
-1. Reel Narcotics ke **App Lock** tab me jao.
-2. Kisi distracting game (jaise BGMI, Candy Crush ya Subway Surfers) ko **Permanent Lock** me daal do.
-3. Game open karne ki koshish karo — open hote hi 0ms me Home Screen par throw ho jaoge.
-4. Ab **Nuclear Mode** activate karo (e.g., 30 minute focus sprint).
-5. Ab Android Settings me jakar Reel Narcotics ko uninstall ya turn-off karne ki koshish karo — **Anti-Tamper Shield** turant Device Admin ke zariye phone screen off karke lock kar dega!
+### Step 6 · App Lock aur Freezer protection
+1. App Lock mein koi game select karke Focus mode chunein.
+2. Pehle game khol kar dekhein. Phir 5 minute ka Focus Lock shuru karein. Accessibility connected hone par game block hona chahiye.
+3. Settings mein Freezer protection on ho toh supported Freezer menu mein Reel Narcotics dikhne par app Back request kar sakti hai. Kisi doosre app ke selected hone par woh action nahi lena chahiye.
+4. Session khatam hone par game phir se khulna chahiye. Nuclear Mode ke liye Device Admin ki zaroorat nahi hai. Duration review karke hi 3 seconds hold karein.
 
-### Step 7: Attention Insights & Ledger
-1. Reel Narcotics ke **Stats** tab me jao.
-2. Live Gaussian wave curve dekho — kitne distractions block hue aur kitne focus minutes bache.
-3. Deflection Ledger me har ek blocked event ka exact timestamp aur rule ID check karo.
-4. Ek click me **Export CSV** karke dikhao.
+### Step 7 · Insights
+Stats tab mein daily blocks, estimated time saved aur weekly pattern dekhein.
 
 ---
 
@@ -149,8 +145,8 @@ Reel Narcotics ko production-grade standards par Clean Architecture follow karte
     ├── Preferences: Jetpack DataStore (Protobuf/Preferences)
     └── OS Services:
           ├── ZenithAccessibilityService (Event & DOM Inspection)
-          ├── TamperDetectionEngine (Anti-Uninstall Shield)
-          └── ZenithDeviceAdminReceiver (Physical Screen Lockdown)
+          ├── TamperDetectionEngine (Freezer menu checks)
+          └── ZenithDeviceAdminReceiver (Legacy device management)
 ```
 
 ### Detailed Tech Stack Table
@@ -162,7 +158,7 @@ Reel Narcotics ko production-grade standards par Clean Architecture follow karte
 | **Architecture** | **Clean Architecture + MVI/MVVM** | Separation of Concerns (Presentation, Domain, Data) |
 | **Asynchronous** | **Kotlin Coroutines & StateFlow** | Non-blocking background evaluation, state emission, reactive UI |
 | **Interception Engine** | **Android AccessibilityService API** | Real-time window state tracking, event text parsing, BFS tree traversal |
-| **Security & Lockdown** | **DevicePolicyManager (Device Admin API)** | Instant screen shutoff (`lockNow()`) during anti-tamper attempts |
+| **Freezer protection** | Android Accessibility | Active sessions mein supported Freeze menus check karta hai |
 | **Database** | **Room Persistence Library (SQLite)** | Offline storage for block events, daily deflection stats, streaks |
 | **Key-Value Store** | **Jetpack DataStore Preferences** | Fast, reactive storage for user toggle settings & app lock rules |
 | **Haptics** | **Vibrator / VibratorManager API** | Waveform physical haptic shocks during violations |
@@ -192,28 +188,20 @@ Reel Narcotics ko production-grade standards par Clean Architecture follow karte
 
 ### Feature 2: Nuclear Focus Mode & Focus Lock
 - **Concept:** Jab aapko padhai ya deep work ke dauran bilkul zero distraction chahiye, to aap timer set karte hain (e.g., 25 min Pomodoro ya 2 ghante).
-- **Zero Bypass:** Ek baar Nuclear Mode activate hone ke baad session expire hone se pehle use pause, stop ya turn-off nahi kiya ja sakta.
-- **Anti-Uninstall & Anti-Tamper Shield (`TamperDetectionEngine.kt`):**
-  - Agar user phone ke Settings app me jakar Reel Narcotics ko `Force Stop`, `Clear Data`, `Uninstall` ya Accessibility turn-off karne ki koshish karta hai:
-    1. System turant Settings page se user ko Home screen par kick kar deta hai.
-    2. Physical haptic shock generate hoti hai.
-    3. Device Admin ke zariye phone screen ko instantly `lockNow()` kar diya jata hai (touch window zero ho jata hai).
+- Nuclear Mode mein timer khatam hone tak in-app early unlock available nahi hai.
+- **Freezer protection** supported Freeze menus mein Reel Narcotics ka naam milne par Back request karti hai. Ye sirf active Focus Lock ya Nuclear session mein chalti hai. Phone agar menu expose nahi karta ya system ne app ko pehle hi suspend kar diya hai, toh ye kaam nahi karegi.
+- Settings mein is option ko kabhi bhi off kar sakte hain.
 
----
+### Feature 3. App Lock
 
-### Feature 3: App Lock Armor (Permanent 24/7 & Nuclear Mode)
-- **Permanent Lock Mode:** Addictive games ya social media apps ko 24 ghante 7 din ke liye lock kar deta hai. Khulte hi 0ms me Home screen eject ho jata hai.
-- **Nuclear Only Mode:** Selected apps sirf tab lock hote hain jab Nuclear focus session active hota hai. Session khatam hote hi apps automatically unlock ho jaate hain.
-- **Visual App Picker:** Installed applications ko real-time scan karke system utility apps ko filter karta hai aur clean bottom sheet dialog provide karta hai.
+- **Focus** wale apps Focus Lock aur Nuclear Mode mein block hote hain.
+- **Nuclear** wale apps sirf Nuclear Mode mein block hote hain.
+- **24/7** wale apps App Lock on rehne tak block hote hain. Nuclear Mode mein sabhi saved rules apply hote hain.
+- App picker mein search aur filters se multiple apps select kar sakte hain. Default dialer, Home aur emergency functions ko picker se bahar rakha gaya hai.
 
----
+### Feature 4. Browser shield
 
-### Feature 4: Instant Zero-Delay Adult & Browser Shield (v2.5.3)
-- **Fast-Path Event Interception:** Browser (Chrome, Phoenix, UC, Mi, Vivo, Oppo) me jab bhi user URL bar ya Google search par adult keyword type karta hai:
-  - Full DOM hierarchy traversal ka wait kiye bina, `AccessibilityEvent` level par sub-50ms me Home Screen eject trigger ho jata hai.
-- **Unconditional Tier-1 Explicit Protection:** `pornhub`, `xvideos`, `xnxx`, `porn`, `xxx`, `hentai`, `blowjob` jaise unambiguous adult keywords kisi bhi webpage ke footer text ("Terms of Service", "Report abuse", "Privacy policy") se bypass nahi ho sakte.
-- **Offline Blocklist:** Local 500+ adult domains database (`adult_blocklist.txt`) ke sath sath subdomain matching (`video.pornhub.com -> pornhub.com`) execute hoti hai.
-- **Zero Cooldown Suppression:** Adult content par standard 750ms reel cooldown bypass rehta hai taaki kisi bhi rapid load par block drop na ho.
+Browser ke visible address aur content ko local rules se check kiya jaata hai. Blocking ke liye active session ya Bedtime schedule aur category settings dekhi jaati hain.
 
 ---
 
@@ -227,12 +215,12 @@ Reel Narcotics ko production-grade standards par Clean Architecture follow karte
 ### Feature 6: Mindful Attention Insights & Deflection Ledger
 - **Animated SVG Bell Curve:** Week ke daily saved attention minutes ko smooth mathematical curve par plot karta hai.
 - **LED Dot-Matrix Displays:** Digital alarm clock style authentic hardware-grade 5x7 LED matrix typography numbers show karta hai.
-- **Live Deflection Ledger:** Har block event ka exact timestamp, package name aur triggered rule store hota hai jise CSV me export kiya ja sakta hai.
+- **Live Deflection Ledger:** Recent blocks mein timestamp, package aur triggered rule local device par rehte hain.
 
 ---
 
-### Feature 7: 100% Offline & Zero Telemetry Guarantee
-- **No Internet Permission:** Reel Narcotics ke manifest me koi unnecessary network permissions nahi hain.
+### Feature 7. Local detection
+- Detection phone par hoti hai. GitHub Direct version internet se updates check kar sakta hai.
 - **No Firebase / Cloud Analytics:** User ka koi bhi data, screen text ya app usage kisi remote server par nahi jata. Sab kuch user ke local SQLite database me rehta hai.
 
 ---
