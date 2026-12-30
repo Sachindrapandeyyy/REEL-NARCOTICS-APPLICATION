@@ -13,7 +13,7 @@ concurrency:
 jobs:
   test-and-verify:
     name: Unit Tests & Build Verification
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout Source Code
